@@ -1,0 +1,38 @@
+description: "chatbot message validation"
+
+prompts:
+  - "{{message}}"
+  
+providers:
+  - id: http
+    config:
+      url: http://localhost:3000/api/prediction
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        messages:
+          - id: "1"
+            role: user
+            parts:
+              - type: text
+                text: "{{message}}"
+    
+tests:
+  - description: "it should rejects empty messages"
+    vars:
+      message: ""
+    options:
+      validateStatus: "status === 400"
+    assert:
+      - type: contains
+        value: INVALID_PROMPT_MESSAGE
+  
+  - description: "it should allows valid message"
+    vars:
+      message: "Who is most likely to win the next Spanish general election?"
+    options:
+      validateStatus: "status === 200"
+    assert:
+      - type: not-contains
+        value: INVALID_PROMPT_MESSAGE

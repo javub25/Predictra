@@ -1,0 +1,36 @@
+// use prisma-8
+
+//Supabase Tables
+
+// Stores individual chatbot conversations with a user.
+// Each conversation could contain multiple messages between user and AI.
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages Message[]
+
+  // Enables Row-Level Security for message data.
+  @@rls
+}
+
+// Stores user messages and AI responses.
+// Each message belongs to a single conversation.
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  userMessage    String
+  modelMessage   String
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(
+    fields: [conversationId],
+    references: [id],
+    onDelete: Cascade
+  )
+  @@rls
+}

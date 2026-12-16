@@ -1,0 +1,1 @@
+export const USER_PROMPT = "Who will win the next Ballon d'Or?";

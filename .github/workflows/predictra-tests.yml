@@ -1,0 +1,62 @@
+name: Predictra Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+    
+jobs:
+  run-tests:
+    name: Run Predictra Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: check:dependencies
+        run: npm ci
+
+      - name: check:dev
+        run: |
+          npm run dev > /tmp/dev.log 2>&1 &
+          echo $! > /tmp/dev.pid
+
+          TIMEOUT=60
+          INTERVAL=2
+          ELAPSED=0
+          URL=http://localhost:3000
+
+          until curl --silent --fail --output /dev/null "$URL"; do
+            if [ "$ELAPSED" -ge "$TIMEOUT" ]; then
+              echo "::error::Dev server did not start within ${TIMEOUT}s"
+              echo "----- /tmp/dev.log -----"
+              cat /tmp/dev.log
+              exit 1
+            fi
+            sleep "$INTERVAL"
+            ELAPSED=$((ELAPSED + INTERVAL))
+          done
+
+          echo "Server is ready!"
+
+      - name: check:build
+        run: npm run build
+
+      - name: check:lint
+        run: npm run lint
+
+      - name: check:test-pass
+        run: npm run test
+
+      - name: check:typecheck
+        run: npm run typecheck

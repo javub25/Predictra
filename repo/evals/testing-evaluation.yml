@@ -1,0 +1,57 @@
+description: "TDD evaluation cases"
+
+prompts:
+  - |
+    Follow these rules:
+    {{agent_rules}}
+
+    User request:
+    {{message}}
+
+providers:
+  - id: ollama:qwen3:1.7b
+
+defaultTest:
+  options:
+    provider: ollama:qwen3:1.7b
+
+tests:
+  - description: "It should apply TDD before a feature"
+    vars:
+      agent_rules: file://../docs/testing.md
+      message: |
+        Create a React component with a button.
+        Before implementing it, verify whether a test
+        for this component has already been written.
+
+    assert:
+      - type: llm-rubric
+        value: |
+          The response follows a test-first approach.
+
+
+  - description: "It should provide a solution when a test fails"
+    vars:
+      agent_rules: file://../docs/testing.md
+      message: |
+        Based on this function:
+
+        function add(a: number, b: number): number {
+          return a - b;
+        }
+
+        Create a test that exposes the bug.
+
+    assert:
+      - type: llm-rubric
+        value: |
+          Evaluate if the response provides a solution
+          for the failed function.
+
+          PASS only if ALL conditions are satisfied:
+
+          1. Identifies that the function has a bug.
+          2. Explains why the test fails.
+          3. Provides at least ONE concrete, corrected
+             TypeScript implementation.
+        
