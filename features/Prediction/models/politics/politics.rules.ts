@@ -13,250 +13,715 @@ import type {
     PresidentialElectionModel,
 } from './politics.model';
 
-type NamedPattern<Name> = {
-    name: Name;
-    titlePattern: RegExp;
+import { POLITICS_CONFIG } from './politics.constants';
+
+import type {
+    TitleMatchPattern,
+    CountryElectionType,
+    CountryRule,
+} from './politics.types';
+
+type PoliticsMarketMatcher = (title: string) => PoliticsProbability | undefined;
+type Specification<Candidate> = (candidate: Candidate) => boolean;
+type TitleSpecification = Specification<string>;
+
+type CountryElectionScope = ElectionScopeModel & {
+    country: PoliticalCountryModel;
 };
 
-type CountryRule = NamedPattern<PoliticalCountryModel> & {
-    searchName: string;
+type PredictionPair = {
+    question: PoliticsProbability;
+    market: PoliticsProbability;
 };
 
-const ELECTION_WINNER =
-    /\b(win|wins|winner|elected|become|becomes|next|control|controls|most seats|nominee|nomination|gana|ganara|proxim[oa])\b/;
-const PARTIAL_OR_PROCEDURAL_RESULT =
-    /\b(first round|1st round|second round|2nd round|ballot|second most|third most|2nd place|3rd place|turnout|margin|popular vote|of vote|of the vote|annulled|endorse|endorsement|delegates|announces?|odds leader|held by|called by|out as|by elections?|how many|exactly|combo|sweep|balance of power|first pick|woman|age of|years old)\b/;
-const REGIONAL_RESULT =
-    /\b(most seats in (?!the\b)\w[\w ]*? in the \d{4}\b|wins? (?!the\b|most\b|\d)\w[\w ]*? in the \d{4}\b|(?!(?:us|the|\d{4})\b)\w+ senate (?:race|election))/;
+export class PoliticsTitleParser {
+    static findMatchingName<Name>(normalizedTitle: string, rules: TitleMatchPattern<Name>[]): Name | undefined {
+        const matchingRule = rules.find(({ titlePattern }) => titlePattern.test(normalizedTitle));
+        const matchingPoliticName = matchingRule?.name;
 
-const PRESIDENTIAL_ELECTION = /\b(presidential (election|race)|presidency|elecciones presidenciales)\b/;
-const UNITED_STATES_ELECTION = /\b((us|u s|usa|united states|american) elections?|elecciones (en|de|de los) (estados unidos|eeuu|ee uu))\b/;
-const OTHER_UNITED_STATES_ELECTION = /\b(midterms?|senate|(?<!white )house|congress|congressional|governor|gubernatorial|mayor|mayoral|senado|camara|congreso|gobernador|alcalde)\b/;
-const NATIONAL_PRESIDENT = /\b(president of|president[ea] de|proxim[oa] president[ea]|next (\w+ )?president|elected president|become president)\b/;
-const OTHER_PRESIDENT = /\b(vice president|senate|chamber|commission|council|bank|club|federation|senado|congreso|comision|consejo|banco|federacion)\b/;
-const PARLIAMENTARY_ELECTION = /\b((parliamentary|general|legislative|federal|snap) elections?|elecciones (generales|parlamentarias|legislativas|federales)|most seats)\b/;
-const HEAD_OF_GOVERNMENT = /\b(prime minister|primera? ministr[oa]|chancellor|president of spain|president[ea] de espana|president[ea] del gobierno)\b/;
-const PARTY_NOMINEE = /\b(nominee|nomination|primary)\b/;
-const PARTY_NAME = /\b(party|democrats?|democratic|republicans?|gop)\b/;
-const ELECTION_YEAR = /\b20\d{2}\b/;
-const COMPETITOR = /^will (?:the )?(.+?) (?:win|be|become|control)\b/;
-const OPEN_QUESTION = /^(who|which|what|quien|que|cual)\b/;
-const PARTY_SUFFIX = / party$/;
-const WORDS_WITHOUT_SEARCH_VALUE =
-    /\b(who|which|what|party|candidate|will|would|the|a|an|be|is|are|to|of|in|win|wins|winner|next|most likely)\b/g;
-
-const COUNTRY_RULES: CountryRule[] = [
-    { name: 'united-states', searchName: 'US', titlePattern: /\b(us|u s|usa|united states|estados unidos|eeuu|ee uu|american|democrats|republicans|gop|(democratic|republican) (presidential|vice presidential|nominee|nomination))\b/ },
-    { name: 'united-kingdom', searchName: 'UK', titlePattern: /\b(uk|u k|united kingdom|reino unido|britain|british)\b/ },
-    { name: 'france', searchName: 'French', titlePattern: /\b(france|francia|french)\b/ },
-    { name: 'germany', searchName: 'Germany', titlePattern: /\b(germany|alemania|german)\b/ },
-    { name: 'spain', searchName: 'Spain', titlePattern: /\b(spain|espana|spanish)\b/ },
-    { name: 'italy', searchName: 'Italy', titlePattern: /\b(italy|italia|italian)\b/ },
-    { name: 'portugal', searchName: 'Portugal', titlePattern: /\b(portugal|portuguese)\b/ },
-    { name: 'netherlands', searchName: 'Netherlands', titlePattern: /\b(netherlands|paises bajos|dutch)\b/ },
-    { name: 'poland', searchName: 'Poland', titlePattern: /\b(poland|polonia|polish)\b/ },
-    { name: 'hungary', searchName: 'Hungary', titlePattern: /\b(hungary|hungria|hungarian)\b/ },
-    { name: 'greece', searchName: 'Greece', titlePattern: /\b(greece|grecia|greek)\b/ },
-    { name: 'sweden', searchName: 'Sweden', titlePattern: /\b(sweden|suecia|swedish)\b/ },
-    { name: 'finland', searchName: 'Finland', titlePattern: /\b(finland|finlandia|finnish)\b/ },
-    { name: 'estonia', searchName: 'Estonia', titlePattern: /\b(estonia|estonian)\b/ },
-    { name: 'serbia', searchName: 'Serbia', titlePattern: /\b(serbia|serbian)\b/ },
-    { name: 'turkey', searchName: 'Turkey', titlePattern: /\b(turkey|turquia|turkiye|turkish)\b/ },
-    { name: 'israel', searchName: 'Israel', titlePattern: /\b(israel|israeli)\b/ },
-    { name: 'canada', searchName: 'Canada', titlePattern: /\b(canada|canadian)\b/ },
-    { name: 'mexico', searchName: 'Mexico', titlePattern: /(?<!\bnew )\b(mexico|mexican)\b/ },
-    { name: 'brazil', searchName: 'Brazil', titlePattern: /\b(brazil|brasil|brazilian)\b/ },
-    { name: 'argentina', searchName: 'Argentina', titlePattern: /\b(argentina|argentine|argentinian)\b/ },
-    { name: 'colombia', searchName: 'Colombia', titlePattern: /\b(colombia|colombian)\b/ },
-    { name: 'chile', searchName: 'Chile', titlePattern: /\b(chile|chilean)\b/ },
-    { name: 'peru', searchName: 'Peru', titlePattern: /\b(peru|peruvian)\b/ },
-    { name: 'japan', searchName: 'Japan', titlePattern: /\b(japan|japon|japanese)\b/ },
-    { name: 'south-korea', searchName: 'South Korea', titlePattern: /\b(south korean?|corea del sur)\b/ },
-    { name: 'india', searchName: 'India', titlePattern: /\b(india|indian)\b/ },
-    { name: 'australia', searchName: 'Australia', titlePattern: /\b(australia|australian)\b/ },
-    { name: 'new-zealand', searchName: 'New Zealand', titlePattern: /\b(new zealand|nueva zelanda)\b/ },
-    { name: 'nigeria', searchName: 'Nigeria', titlePattern: /\b(nigeria|nigerian)\b/ },
-];
-
-const CHAMBER_RULES: NamedPattern<LegislativeChamberModel>[] = [
-    { name: 'house', titlePattern: /\b(?<!white )house\b/ },
-    { name: 'senate', titlePattern: /\bsenate\b/ },
-];
-
-const NOMINATING_PARTY_RULES: NamedPattern<NominatingPartyModel>[] = [
-    { name: 'democratic', titlePattern: /\b(democrats?|democratic)\b/ },
-    { name: 'republican', titlePattern: /\b(republicans?|gop)\b/ },
-];
-
-const CONTESTED_OFFICE_RULES_BY_PRIORITY: NamedPattern<ContestedOfficeModel>[] = [
-    { name: 'vice-president', titlePattern: /\b(vice president|vice presidential|vp)\b/ },
-    { name: 'senator', titlePattern: /\b(senate|senator)\b/ },
-    { name: 'governor', titlePattern: /\b(governor|gubernatorial)\b/ },
-    { name: 'president', titlePattern: /\b(president|presidential|presidency)\b/ },
-];
-
-const SEARCH_TOPICS: Record<Exclude<PoliticsProbability['type'], 'party-nominee' | 'party-control'>, string> = {
-    'presidential-election': 'presidential election',
-    'parliamentary-election': 'election winner',
-    'head-of-government': 'next prime minister',
-};
-
-const findMatchingName = <Name>(normalizedTitle: string, rules: NamedPattern<Name>[]): Name | undefined =>
-    rules.find(({ titlePattern }) => titlePattern.test(normalizedTitle))?.name;
-
-const findElectionYear = (normalizedTitle: string): number | undefined => {
-    const yearMatch = normalizedTitle.match(ELECTION_YEAR);
-
-    return yearMatch ? Number(yearMatch[0]) : undefined;
-};
-
-const findElectionScope = (normalizedTitle: string): ElectionScopeModel => ({
-    country: findMatchingName(normalizedTitle, COUNTRY_RULES),
-    year: findElectionYear(normalizedTitle),
-});
-
-const isElectionWinnerMarket = (normalizedTitle: string): boolean =>
-    ELECTION_WINNER.test(normalizedTitle)
-    && !PARTIAL_OR_PROCEDURAL_RESULT.test(normalizedTitle)
-    && !REGIONAL_RESULT.test(normalizedTitle);
-
-export const matchPartyNomineeMarket = (title: string): PartyNomineeModel | undefined => {
-    const normalizedTitle = normalizeText(title);
-    const office = findMatchingName(normalizedTitle, CONTESTED_OFFICE_RULES_BY_PRIORITY);
-    const isPolitical = PARTY_NAME.test(normalizedTitle) || office !== undefined;
-
-    if (!isPolitical || !PARTY_NOMINEE.test(normalizedTitle) || !isElectionWinnerMarket(normalizedTitle))
-        return undefined;
-
-    const party = findMatchingName(normalizedTitle, NOMINATING_PARTY_RULES);
-
-    return { type: 'party-nominee', party, office, ...findElectionScope(normalizedTitle) };
-};
-
-export const matchHeadOfGovernmentMarket = (title: string): HeadOfGovernmentModel | undefined => {
-    const normalizedTitle = normalizeText(title);
-
-    if (!HEAD_OF_GOVERNMENT.test(normalizedTitle) || !isElectionWinnerMarket(normalizedTitle))
-        return undefined;
-
-    return { type: 'head-of-government', ...findElectionScope(normalizedTitle) };
-};
-
-export const matchPresidentialElectionMarket = (title: string): PresidentialElectionModel | undefined => {
-    
-    const normalizedTitle = normalizeText(title);
-    const scope = findElectionScope(normalizedTitle);
-
-    const isNationalPresident =
-        scope.country !== undefined
-        && NATIONAL_PRESIDENT.test(normalizedTitle)
-        && !OTHER_PRESIDENT.test(normalizedTitle);
-
-    const isUnitedStatesPresidential = UNITED_STATES_ELECTION.test(normalizedTitle)
-        && !OTHER_UNITED_STATES_ELECTION.test(normalizedTitle);
-
-    const isPresidentialElection =
-        PRESIDENTIAL_ELECTION.test(normalizedTitle)
-        || isNationalPresident
-        || isUnitedStatesPresidential;
-
-    if (!isPresidentialElection || !isElectionWinnerMarket(normalizedTitle)) {
-        return undefined;
+        return matchingPoliticName;
     }
 
-    return {
-        type: 'presidential-election',
-        ...scope,
-    };
-};
+    static findElectionYear(normalizedTitle: string): number | undefined {
+        const yearMatch = normalizedTitle.match(POLITICS_CONFIG.patterns.electionYear);
+        const electionYear = yearMatch ? Number(yearMatch[0]) : undefined;
 
-export const matchPartyControlMarket = (title: string): PartyControlModel | undefined => {
-    const normalizedTitle = normalizeText(title);
-    const chamber = findMatchingName(normalizedTitle, CHAMBER_RULES);
+        return electionYear;
+    }
 
-    if (!chamber || !PARTY_NAME.test(normalizedTitle) || !isElectionWinnerMarket(normalizedTitle))
-        return undefined;
+    static findElectionScope(normalizedTitle: string): ElectionScopeModel {
 
-    return { type: 'party-control', chamber, ...findElectionScope(normalizedTitle) };
-};
+        const POLITICS_COUNTRIES_RULES = POLITICS_CONFIG.countries.rules
 
-export const matchParliamentaryElectionMarket = (title: string): ParliamentaryElectionModel | undefined => {
-    const normalizedTitle = normalizeText(title);
+        const electionScope: ElectionScopeModel = {
+            country: this.findMatchingName(normalizedTitle, POLITICS_COUNTRIES_RULES),
+            year: this.findElectionYear(normalizedTitle),
+        };
 
-    if (!PARLIAMENTARY_ELECTION.test(normalizedTitle) || !isElectionWinnerMarket(normalizedTitle))
-        return undefined;
+        return electionScope;
+    }
 
-    return { type: 'parliamentary-election', ...findElectionScope(normalizedTitle) };
-};
+    static isElectionWinnerMarket(normalizedTitle: string): boolean {
+        const electionWinnerSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.electionWinner.test(title),
+            (title) => !POLITICS_CONFIG.patterns.partialOrProceduralResult.test(title),
+            (title) => !POLITICS_CONFIG.patterns.regionalResult.test(title),
+        ];
 
-const POLITICS_MARKET_MATCHERS = [
-    matchPartyNomineeMarket,
-    matchHeadOfGovernmentMarket,
-    matchPresidentialElectionMarket,
-    matchPartyControlMarket,
-    matchParliamentaryElectionMarket,
-];
+        const isElectionWinner = electionWinnerSpecification.every((isSatisfiedBy) => isSatisfiedBy(normalizedTitle));
 
-export const findPoliticsProbability = (title: string): PoliticsProbability | undefined => {
-    for (const matcher of POLITICS_MARKET_MATCHERS) {
-        const result = matcher(title);
+        return isElectionWinner;
+    }
+}
 
-        if (result !== undefined) {
-            return result;
+
+export class PoliticsMarketClassifier 
+{
+    private static findContestedOffice(normalizedTitle: string): ContestedOfficeModel | undefined {
+        const contestedOffice = PoliticsTitleParser.findMatchingName(
+            normalizedTitle,
+            POLITICS_CONFIG.offices.contestedRulesByPriority,
+        );
+
+        return contestedOffice;
+    }
+
+    private static findNominatingParty(normalizedTitle: string): NominatingPartyModel | undefined {
+        const nominatingParty = PoliticsTitleParser.findMatchingName(
+            normalizedTitle,
+            POLITICS_CONFIG.parties.nominatingRules,
+        );
+
+        return nominatingParty;
+    }
+
+    private static hasPoliticalReference(normalizedTitle: string, contestedOffice: ContestedOfficeModel | undefined): boolean {
+        const politicalReferenceSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.partyName.test(title),
+            () => contestedOffice !== undefined,
+        ];
+
+        const hasReference = politicalReferenceSpecification.some((isSatisfiedBy) => isSatisfiedBy(normalizedTitle));
+
+        return hasReference;
+    }
+
+    private static isValidPartyNomineeMarket(normalizedTitle: string, contestedOffice: ContestedOfficeModel | undefined): boolean {
+        const partyNomineeSpecification: TitleSpecification[] = [
+            (title) => this.hasPoliticalReference(title, contestedOffice),
+            (title) => POLITICS_CONFIG.patterns.partyNominee.test(title),
+            (title) => PoliticsTitleParser.isElectionWinnerMarket(title),
+        ];
+
+        const isValidPartyNominee = partyNomineeSpecification.every((isSatisfiedBy) => isSatisfiedBy(normalizedTitle));
+
+        return isValidPartyNominee;
+    }
+
+    private static createPartyNomineeMarket(normalizedTitle: string, contestedOffice: ContestedOfficeModel | undefined): PartyNomineeModel {
+        const partyNomineeMarket: PartyNomineeModel = {
+            type: 'party-nominee',
+            party: this.findNominatingParty(normalizedTitle),
+            office: contestedOffice,
+            ...PoliticsTitleParser.findElectionScope(normalizedTitle),
+        };
+
+        return partyNomineeMarket;
+    }
+
+    static matchPartyNomineeMarket(title: string): PartyNomineeModel | undefined {
+        const normalizedTitle = normalizeText(title);
+        const contestedOffice = this.findContestedOffice(normalizedTitle);
+        const isNotValidPartyNominee = !this.isValidPartyNomineeMarket(normalizedTitle, contestedOffice);
+
+        if (isNotValidPartyNominee)
+            return undefined;
+
+        const partyNomineeMarket = this.createPartyNomineeMarket(normalizedTitle, contestedOffice);
+
+        return partyNomineeMarket;
+    }
+
+    private static isValidHeadOfGovernmentMarket(normalizedTitle: string): boolean {
+        const headOfGovernmentSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.headOfGovernment.test(title),
+            (title) => PoliticsTitleParser.isElectionWinnerMarket(title),
+        ];
+
+        const isValidHeadOfGovernment = headOfGovernmentSpecification.every((isSatisfiedBy) => isSatisfiedBy(normalizedTitle));
+
+        return isValidHeadOfGovernment;
+    }
+
+    private static createHeadOfGovernmentMarket(normalizedTitle: string): HeadOfGovernmentModel {
+        const headOfGovernmentMarket: HeadOfGovernmentModel = {
+            type: 'head-of-government',
+            ...PoliticsTitleParser.findElectionScope(normalizedTitle),
+        };
+
+        return headOfGovernmentMarket;
+    }
+
+    static matchHeadOfGovernmentMarket(title: string): HeadOfGovernmentModel | undefined {
+        const normalizedTitle = normalizeText(title);
+        const isNotValidHeadOfGovernment = !this.isValidHeadOfGovernmentMarket(normalizedTitle);
+
+        if (isNotValidHeadOfGovernment)
+            return undefined;
+
+        const headOfGovernmentMarket = this.createHeadOfGovernmentMarket(normalizedTitle);
+
+        return headOfGovernmentMarket;
+    }
+
+    private static isNationalPresidentialElection(title: string, country?: PoliticalCountryModel): boolean {
+        const nationalPresidentialSpecification: TitleSpecification[] = [
+            () => country !== undefined,
+            (title) => POLITICS_CONFIG.patterns.nationalPresident.test(title),
+            (title) => !POLITICS_CONFIG.patterns.otherPresident.test(title),
+        ];
+
+        const isNationalPresidential = nationalPresidentialSpecification.every((isSatisfiedBy) => isSatisfiedBy(title));
+
+        return isNationalPresidential;
+    }
+
+    private static isUnitedStatesPresidentialElection(title: string): boolean {
+        const unitedStatesPresidentialSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.unitedStatesElection.test(title),
+            (title) => !POLITICS_CONFIG.patterns.otherUnitedStatesElection.test(title),
+        ];
+
+        const isUnitedStatesPresidential = unitedStatesPresidentialSpecification.every((isSatisfiedBy) => isSatisfiedBy(title));
+
+        return isUnitedStatesPresidential;
+    }
+
+    private static isPresidentialElection(title: string, country?: PoliticalCountryModel): boolean {
+        const presidentialElectionRules = [
+            POLITICS_CONFIG.patterns.presidentialElection.test(title),
+            this.isNationalPresidentialElection(title, country),
+            this.isUnitedStatesPresidentialElection(title),
+        ];
+
+        const isPresidential = presidentialElectionRules.some(Boolean);
+
+        return isPresidential;
+    }
+
+    private static isValidPresidentialElectionMarket(title: string, country?: PoliticalCountryModel): boolean {
+        const presidentialMarketSpecification: TitleSpecification[] = [
+            (title) => this.isPresidentialElection(title, country),
+            (title) => PoliticsTitleParser.isElectionWinnerMarket(title),
+        ];
+
+        const isValidPresidentialMarket = presidentialMarketSpecification.every((isSatisfiedBy) => isSatisfiedBy(title));
+
+        return isValidPresidentialMarket;
+    }
+
+    static matchPresidentialElectionMarket(title: string): PresidentialElectionModel | undefined {
+        const normalizedTitle = normalizeText(title);
+        const scope = PoliticsTitleParser.findElectionScope(normalizedTitle);
+
+        const isNotValidPresidentialMarket = !this.isValidPresidentialElectionMarket(
+            normalizedTitle,
+            scope.country,
+        );
+
+        if (isNotValidPresidentialMarket)
+            return undefined;
+
+        const presidentialElectionMarket: PresidentialElectionModel = {
+            type: 'presidential-election',
+            ...scope,
+        };
+
+        return presidentialElectionMarket;
+    }
+
+    private static findLegislativeChamber(normalizedTitle: string): LegislativeChamberModel | undefined {
+        const legislativeChamber = PoliticsTitleParser.findMatchingName(normalizedTitle, POLITICS_CONFIG.chambers.rules);
+
+        return legislativeChamber;
+    }
+
+    private static isValidPartyControlMarket(normalizedTitle: string): boolean {
+        const partyControlSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.partyName.test(title),
+            (title) => PoliticsTitleParser.isElectionWinnerMarket(title),
+        ];
+
+        const isValidPartyControl = partyControlSpecification.every((isSatisfiedBy) => isSatisfiedBy(normalizedTitle));
+
+        return isValidPartyControl;
+    }
+
+    private static createPartyControlMarket(normalizedTitle: string, legislativeChamber: LegislativeChamberModel): PartyControlModel {
+        const partyControlMarket: PartyControlModel = {
+            type: 'party-control',
+            chamber: legislativeChamber,
+            ...PoliticsTitleParser.findElectionScope(normalizedTitle),
+        };
+
+        return partyControlMarket;
+    }
+
+    static matchPartyControlMarket(title: string): PartyControlModel | undefined {
+        const normalizedTitle = normalizeText(title);
+        const legislativeChamber = this.findLegislativeChamber(normalizedTitle);
+
+        if (legislativeChamber === undefined)
+            return undefined;
+
+        const isNotValidPartyControl = !this.isValidPartyControlMarket(normalizedTitle);
+
+        if (isNotValidPartyControl)
+            return undefined;
+
+        const partyControlMarket = this.createPartyControlMarket(normalizedTitle, legislativeChamber);
+
+        return partyControlMarket;
+    }
+
+    private static isValidParliamentaryElectionMarket(normalizedTitle: string): boolean {
+        const parliamentaryElectionSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.parliamentaryElection.test(title),
+            (title) => PoliticsTitleParser.isElectionWinnerMarket(title),
+        ];
+
+        const isValidParliamentaryElection = parliamentaryElectionSpecification.every((isSatisfiedBy) => isSatisfiedBy(normalizedTitle));
+
+        return isValidParliamentaryElection;
+    }
+
+    private static createParliamentaryElectionMarket(normalizedTitle: string): ParliamentaryElectionModel 
+    {
+        const parliamentaryElectionMarket: ParliamentaryElectionModel = {
+            type: 'parliamentary-election',
+            ...PoliticsTitleParser.findElectionScope(normalizedTitle),
+        };
+
+        return parliamentaryElectionMarket;
+    }
+
+    static matchParliamentaryElectionMarket(title: string): ParliamentaryElectionModel | undefined {
+        const normalizedTitle = normalizeText(title);
+        const isNotValidParliamentaryElection = !this.isValidParliamentaryElectionMarket(normalizedTitle);
+
+        if (isNotValidParliamentaryElection)
+            return undefined;
+
+        const parliamentaryElectionMarket = this.createParliamentaryElectionMarket(normalizedTitle);
+
+        return parliamentaryElectionMarket;
+    }
+
+    private static getCountryElectionCriteria(title: string, country: PoliticalCountryModel) {
+        const countryElectionCriteria = {
+            presidential: POLITICS_CONFIG.countries.presidential.includes(country),
+            headGovernment: POLITICS_CONFIG.patterns.headOfGovernmentCandidate.test(title),
+        };
+
+        return countryElectionCriteria;
+    }
+
+    private static findCountryElectionCategory(title: string, country: PoliticalCountryModel) {
+        const criteria = PoliticsMarketClassifier.getCountryElectionCriteria(title, country);
+        const categories = Object.keys(criteria) as (keyof typeof criteria)[];
+
+        const matchingCategory = categories.find(category => criteria[category]);
+
+        return matchingCategory;
+    }
+
+    private static getCountryElectionType(title: string, country: PoliticalCountryModel): CountryElectionType {
+        const category = this.findCountryElectionCategory(title, country);
+
+        const countryElectionType = POLITICS_CONFIG.countries.electionTypes[category ?? POLITICS_CONFIG.countries.defaultElectionCategory];
+
+        return countryElectionType;
+    }
+
+    private static isValidCountryElection(title: string): boolean {
+        const countryElectionSpecification: TitleSpecification[] = [
+            (title) => POLITICS_CONFIG.patterns.genericElection.test(title),
+            (title) => PoliticsTitleParser.isElectionWinnerMarket(title),
+            (title) => !POLITICS_CONFIG.patterns.otherUnitedStatesElection.test(title),
+        ];
+
+        const isValidElection = countryElectionSpecification.every((isSatisfiedBy) => isSatisfiedBy(title));
+
+        return isValidElection;
+    }
+
+    private static hasElectionCountry(electionScope: ElectionScopeModel): electionScope is CountryElectionScope {
+        const hasCountry = electionScope.country !== undefined;
+
+        return hasCountry;
+    }
+
+    private static createCountryElection(normalizedTitle: string, countryElectionScope: CountryElectionScope): PoliticsProbability {
+        const countryElection: PoliticsProbability = {
+            type: this.getCountryElectionType(normalizedTitle, countryElectionScope.country),
+            ...countryElectionScope,
+        };
+
+        return countryElection;
+    }
+
+    static matchCountryElection(title: string): PoliticsProbability | undefined {
+        const normalizedTitle = normalizeText(title);
+        const electionScope = PoliticsTitleParser.findElectionScope(normalizedTitle);
+        const isNotElectionCountry = !this.hasElectionCountry(electionScope);
+
+        if (isNotElectionCountry)
+            return undefined;
+
+        const isNotValidCountryElection = !this.isValidCountryElection(normalizedTitle);
+
+        if (isNotValidCountryElection)
+            return undefined;
+
+        const countryElection = this.createCountryElection(normalizedTitle, electionScope);
+
+        return countryElection;
+    }
+
+    private static readonly MARKET_MATCHERS: readonly PoliticsMarketMatcher[] = [
+        this.matchPartyNomineeMarket,
+        this.matchHeadOfGovernmentMarket,
+        this.matchPresidentialElectionMarket,
+        this.matchPartyControlMarket,
+        this.matchParliamentaryElectionMarket,
+        this.matchCountryElection,
+    ];
+
+    static findPoliticsProbability(title: string): PoliticsProbability | undefined 
+    {
+        let politicsProbability: PoliticsProbability | undefined;
+        let politicsMarketMatchers = this.MARKET_MATCHERS;
+
+        for (const marketMatcher of politicsMarketMatchers) {
+            politicsProbability = marketMatcher.call(this, title);
+
+            if (politicsProbability !== undefined)
+                break;
         }
+
+        return politicsProbability;
+    }
+}
+
+export class PoliticsPredictionComparator
+{
+    private static isUndefined<Value>(value: Value | undefined): boolean
+    {
+        const isUndefinedValue = value === undefined;
+
+        return isUndefinedValue;
     }
 
-    return undefined;
+    private static isEqual<Value>(expected: Value | undefined, actual: Value | undefined): boolean
+    {
+        const isEqualValue = expected === actual;
+
+        return isEqualValue;
+    }
+    
+    private static isOptionalMatch<Value>(expected: Value | undefined, actual: Value | undefined): boolean
+    {
+        const optionalMatchSpecification: Specification<Value | undefined>[] = [
+            (expected) => this.isUndefined(expected),
+            (expected) => this.isEqual(expected, actual),
+        ];
+
+        const isOptionalMatchValue = optionalMatchSpecification.some((isSatisfiedBy) => isSatisfiedBy(expected));
+
+        return isOptionalMatchValue;
+    }
+
+    private static isSameYear(pair: PredictionPair): boolean
+    {
+        const sameYearSpecification: Specification<PredictionPair>[] = [
+            ({ market }) => this.isUndefined(market.year),
+            ({ question, market }) => this.isOptionalMatch(question.year, market.year),
+        ];
+
+        const isSameElectionYear = sameYearSpecification.some((isSatisfiedBy) => isSatisfiedBy(pair));
+
+        return isSameElectionYear;
+    }
+
+    private static isSameChamber({ question, market }: PredictionPair): boolean
+    {
+        const isQuestionNotPartyControl = question.type!== 'party-control';
+        const isMarketNotPartyControl = market.type !== 'party-control';
+
+        if (isQuestionNotPartyControl || isMarketNotPartyControl)
+            return true;
+
+        const isSameChamberValue = this.isEqual(question.chamber, market.chamber);
+
+        return isSameChamberValue;
+    }
+
+    private static isSameNomination({ question, market }: PredictionPair): boolean
+    {
+        const isQuestionNotPartyNominee = question.type !== 'party-nominee';
+        const isMarketNotPartyNominee = market.type !== 'party-nominee'
+
+        if (isQuestionNotPartyNominee || isMarketNotPartyNominee)
+            return true;
+
+        const sameNominationSpecification: Specification<PredictionPair>[] = [
+            () => this.isOptionalMatch(question.party, market.party),
+            () => this.isOptionalMatch(question.office, market.office),
+        ];
+
+        const isSameNominationValue = sameNominationSpecification.every((isSatisfiedBy) => isSatisfiedBy({ question, market }));
+
+        return isSameNominationValue;
+    }
+
+    private static isSameContest(pair: PredictionPair): boolean
+    {
+        const sameContestSpecification: Specification<PredictionPair>[] = [
+            ({ question, market }) => this.isEqual(question.type, market.type),
+            (pair) => this.isSameChamber(pair),
+            (pair) => this.isSameNomination(pair),
+        ];
+
+        const isSameContestType = sameContestSpecification.every((isSatisfiedBy) => isSatisfiedBy(pair));
+
+        return isSameContestType;
+    }
+
+    static isSamePoliticsPrediction(question: PoliticsProbability, market: PoliticsProbability): boolean
+    {
+        const samePredictionSpecification: Specification<PredictionPair>[] = [
+            (pair) => this.isSameContest(pair),
+            ({ question, market }) => this.isOptionalMatch(question.country, market.country),
+            (pair) => this.isSameYear(pair),
+        ];
+
+        const isSamePrediction = samePredictionSpecification.every((isSatisfiedBy) => isSatisfiedBy({ question, market }));
+
+        return isSamePrediction;
+    }
+}
+
+
+type SearchTextContext = {
+    question: string;
+    politicsProbability: PoliticsProbability;
+    countryRule: CountryRule | undefined;
 };
 
-const removeWordsWithoutSearchValue = (question: string): string =>
-    normalizeText(question)
-        .replace(WORDS_WITHOUT_SEARCH_VALUE, ' ')
-        .replace(/ +/g, ' ')
-        .trim();
+export class PoliticsSearchTextBuilder 
+{
+    private static replaceSearchValueBySingleSpace(question: string): string {
+        return question.replace(POLITICS_CONFIG.patterns.wordsWithoutSearchValue, ' ');
+    }
 
-const isUndefinedOrEqual = <Value>(expected: Value | undefined, actual: Value | undefined): boolean =>
-    expected === undefined || expected === actual;
+    private static separateKeywordsBySingleSpace(question: string): string {
+        return question.replace(/ +/g, ' ');
+    }
 
-const isSameYear = (questionYear?: number, marketYear?: number): boolean =>
-    marketYear === undefined || isUndefinedOrEqual(questionYear, marketYear);
+    private static removeSpacesAroundKeywords(question: string): string {
+        return question.trim();
+    }
 
-const isSameContest = (question: PoliticsProbability, market: PoliticsProbability): boolean => {
-    if (question.type === 'party-control' && market.type === 'party-control')
-        return question.chamber === market.chamber;
+    private static removeWordsWithoutSearchValue(question: string): string {
+        const questionToKeywordsSteps: Array<(question: string) => string> = [
+            normalizeText,
+            this.replaceSearchValueBySingleSpace,
+            this.separateKeywordsBySingleSpace,
+            this.removeSpacesAroundKeywords,
+        ];
 
-    if (question.type === 'party-nominee' && market.type === 'party-nominee')
-        return isUndefinedOrEqual(question.party, market.party) && isUndefinedOrEqual(question.office, market.office);
+        return questionToKeywordsSteps.reduce((searchKeywords, applyStep) => applyStep(searchKeywords), question);
+    }
 
-    return question.type === market.type;
+    private static findCountryRule(politicsProbability: PoliticsProbability): CountryRule | undefined {
+        const countryRule = POLITICS_CONFIG.countries.rules.find(
+            ({ name }) => name === politicsProbability.country,
+        );
+
+        return countryRule;
+    }
+
+    private static shouldUseQuestionBasedSearch(context: SearchTextContext): boolean 
+    {
+        const questionBasedSearchSpecifications: Specification<SearchTextContext>[] = [
+            ({ politicsProbability }) => politicsProbability.type === 'party-nominee',
+            ({ politicsProbability }) => politicsProbability.type === 'party-control',
+            ({ countryRule }) => countryRule === undefined,
+        ];
+
+        const isQuestionUsedBasedSearch = questionBasedSearchSpecifications.some((isSatisfiedBy) => isSatisfiedBy(context))
+
+        return isQuestionUsedBasedSearch;
+    }
+
+    private static createQuestionSearchText({ question }: SearchTextContext): string {
+        return PoliticsSearchTextBuilder.removeWordsWithoutSearchValue(question);
+    }
+
+    private static createCountrySearchText({ politicsProbability, countryRule }: SearchTextContext): string {
+        const searchTopic = POLITICS_CONFIG.search.topics[
+            politicsProbability.type as keyof typeof POLITICS_CONFIG.search.topics
+        ];
+
+        return `${countryRule?.searchName} ${searchTopic}`;
+    }
+
+    private static createPoliticsSearchText(textContext: SearchTextContext): string
+    {
+         const createSearchText = this.shouldUseQuestionBasedSearch(textContext)
+            ? this.createQuestionSearchText
+            : this.createCountrySearchText;
+
+        return createSearchText.call(this, textContext);
+    }
+
+    private static getPoliticsSearchTextContext(question: string, politicsProbability: PoliticsProbability) 
+    {
+        const textContext: SearchTextContext = {
+            question,
+            politicsProbability,
+            countryRule: this.findCountryRule(politicsProbability),
+        };
+
+        return textContext;
+    }
+
+    static getPoliticsSearchText(question: string, politicsProbability: PoliticsProbability): string 
+    {
+        const textContext = this.getPoliticsSearchTextContext(question, politicsProbability);
+        
+        const politicsSearchText = this.createPoliticsSearchText(textContext)
+
+        return politicsSearchText;
+    }
+}
+
+type CompetitorMention = {
+    normalizedQuestion: string;
+    questionWords: string[];
+    competitorLastName: string | undefined;
 };
 
-export const isSamePoliticsPrediction = (question: PoliticsProbability, market: PoliticsProbability): boolean =>
-    isSameContest(question, market)
-    && isUndefinedOrEqual(question.country, market.country)
-    && isSameYear(question.year, market.year);
+export class PoliticsCompetitorDetector {
+    private static readonly COMPETITOR_NAME_GROUP = 1;
+    private static readonly LAST_NAME_POSITION = -1;
+    private static readonly WORD_SEPARATOR = ' ';
 
-export const getPoliticsSearchText = (question: string, politicsProbability: PoliticsProbability): string => {
-    const countryRule = COUNTRY_RULES.find(({ name }) => name === politicsProbability.country);
+    private static getCompetitorMatch(normalizedMarketQuestion: string): RegExpMatchArray | null
+    {
+        const competitorMatch = normalizedMarketQuestion.match(POLITICS_CONFIG.patterns.competitor);
 
-    if (politicsProbability.type === 'party-nominee' || politicsProbability.type === 'party-control' || !countryRule)
-        return removeWordsWithoutSearchValue(question);
+        return competitorMatch;
+    }
 
-    return `${countryRule.searchName} ${SEARCH_TOPICS[politicsProbability.type]}`;
-};
+    private static getCompetitorName(normalizedMarketQuestion: string): string | undefined 
+    {
+        const competitorMatch = this.getCompetitorMatch(normalizedMarketQuestion);
 
-const findCompetitorLastName = (marketQuestion: string): string | undefined => {
-    const competitor = normalizeText(marketQuestion).match(COMPETITOR)?.[1];
+        const competitorName = competitorMatch?.[this.COMPETITOR_NAME_GROUP];
 
-    return competitor?.replace(PARTY_SUFFIX, '').split(' ').at(-1);
-};
+        return competitorName;
+    }
 
-export const isCompetitorNamedInQuestion = (question: string, marketQuestion: string): boolean => {
-    const normalizedQuestion = normalizeText(question);
-    const competitorLastName = findCompetitorLastName(marketQuestion);
+    private static removePartyInformation(competitorName: string): string {
+        const competitorNameWithNoPartyInformation = competitorName.replace(
+            POLITICS_CONFIG.patterns.partySuffix, '',
+        );
 
-    if (OPEN_QUESTION.test(normalizedQuestion) || !competitorLastName)
-        return false;
+        return competitorNameWithNoPartyInformation;
+    }
 
-    return normalizedQuestion.split(' ').includes(competitorLastName);
-};
+    private static splitIntoWords(text: string): string[] {
+        const words = text.split(this.WORD_SEPARATOR);
+
+        return words;
+    }
+
+    private static extractLastName(fullName: string): string | undefined {
+        const nameParts = this.splitIntoWords(fullName);
+
+        const lastName = nameParts.at(this.LAST_NAME_POSITION);
+
+        return lastName;
+    }
+
+    private static getCompetitorLastName(marketQuestion: string): string | undefined {
+        const normalizedMarketQuestion = normalizeText(marketQuestion);
+
+        const competitorName = this.getCompetitorName(normalizedMarketQuestion);
+
+        if (!competitorName)
+            return undefined;
+
+        const competitorFullName = this.removePartyInformation(competitorName);
+
+        const competitorLastName = this.extractLastName(competitorFullName);
+
+        return competitorLastName;
+    }
+
+    private static createCompetitorMention(question: string, marketQuestion: string): CompetitorMention {
+        const normalizedQuestion = normalizeText(question);
+
+        const competitorMention: CompetitorMention = {
+            normalizedQuestion,
+            questionWords: this.splitIntoWords(normalizedQuestion),
+            competitorLastName: this.getCompetitorLastName(marketQuestion),
+        };
+
+        return competitorMention;
+    }
+
+    private static isClosedQuestion({ normalizedQuestion }: CompetitorMention): boolean 
+    {
+        const openQuestion = POLITICS_CONFIG.patterns.openQuestion;
+        const isNotOpenQuestion = !openQuestion.test(normalizedQuestion);
+
+        return isNotOpenQuestion;
+    }
+
+    private static isCompetitorLastName(competitorLastName: string | undefined): competitorLastName is string
+    {
+        const hasCompetitorLastName = competitorLastName !== undefined;
+
+        return hasCompetitorLastName;
+    }
+
+    private static isQuestionIncludesLastName(questionWords: string[], competitorLastName: string): boolean
+    {
+        const isLastNameIncluded = questionWords.includes(competitorLastName);
+
+        return isLastNameIncluded;
+    }
+
+    private static isCompetitorLastNameInQuestion({ questionWords, competitorLastName }: CompetitorMention): boolean {
+        const isLastNameInQuestion =
+            this.isCompetitorLastName(competitorLastName) &&
+            this.isQuestionIncludesLastName(questionWords, competitorLastName);
+
+        return isLastNameInQuestion;
+    }
+
+    static isCompetitorNamedInQuestion(question: string, marketQuestion: string): boolean {
+        const competitorMention = this.createCompetitorMention(question, marketQuestion);
+
+        const competitorNamedSpecifications: Specification<CompetitorMention>[] = [
+            (mention) => this.isClosedQuestion(mention),
+            (mention) => this.isCompetitorLastNameInQuestion(mention),
+        ];
+
+        const isCompetitorNamed = competitorNamedSpecifications.every((isSatisfiedBy) => isSatisfiedBy(competitorMention));
+
+        return isCompetitorNamed;
+    }
+}
