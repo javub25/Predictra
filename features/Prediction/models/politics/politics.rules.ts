@@ -400,7 +400,7 @@ export class PoliticsMarketClassifier
     static findPoliticsProbability(title: string): PoliticsProbability | undefined 
     {
         let politicsProbability: PoliticsProbability | undefined;
-        let politicsMarketMatchers = this.MARKET_MATCHERS;
+        const politicsMarketMatchers = this.MARKET_MATCHERS;
 
         for (const marketMatcher of politicsMarketMatchers) {
             politicsProbability = marketMatcher.call(this, title);
