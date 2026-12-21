@@ -11,6 +11,7 @@ export type PolymarketListField = string[] | string;
 
 export interface PolymarketMarketResponse {
     question: string;
+    groupItemTitle?: string;
     outcomes: PolymarketListField;
     outcomePrices: PolymarketListField;
     marketUrl?: string;
@@ -25,6 +26,11 @@ export interface PolymarketEventResponse {
     closed?: boolean;
     markets?: PolymarketMarketResponse[];
     tags?: string[];
+}
+
+export interface EventWithMarket {
+    event: PolymarketEventResponse;
+    market: PolymarketMarketResponse;
 }
 
 export interface OutcomeProbability {
@@ -43,6 +49,8 @@ export interface MarketPrediction {
 }
 
 export const PROVIDER_NAME = 'Polymarket';
+
+export const EVENT_PAGE_URL = 'https://polymarket.com/event';
 
 export const POLYMARKET_COMPETITION_SEARCHES: Record<PolymarketCompetitionName, PolymarketCompetitionSearch> = {
     'premier-league': { title: 'Premier League', searchText: 'EPL champion' },
