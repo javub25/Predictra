@@ -9,7 +9,6 @@ interface ChatbotExampleQuestionsProps extends ChatbotQuestionSelectionProps {
     mensBallonDorQuestion: string;
     womensBallonDorQuestion: string;
     usElectionsQuestion: string;
-    argentinaElectionsQuestion: string;
     bitcoinQuestion: string;
 }
 
@@ -17,7 +16,6 @@ export const EXAMPLE_QUESTIONS = {
     mensBallonDorQuestion: "Who will win the next Men's Ballon d'Or?",
     womensBallonDorQuestion: "Who will win the next Women's Ballon d'Or?",
     usElectionsQuestion: "Who will win the elections in the US?",
-    argentinaElectionsQuestion: "Will Javier Milei win the next elections in Argentina?",
     bitcoinQuestion: "Will Bitcoin reach $150,000?",
 };
 
@@ -48,7 +46,6 @@ export const ChatbotExampleQuestions = (
     mensBallonDorQuestion,
     womensBallonDorQuestion,
     usElectionsQuestion,
-    argentinaElectionsQuestion,
     bitcoinQuestion,
     disabled = false,
     onSelect,
@@ -58,7 +55,6 @@ export const ChatbotExampleQuestions = (
         mensBallonDorQuestion,
         womensBallonDorQuestion,
         usElectionsQuestion,
-        argentinaElectionsQuestion,
         bitcoinQuestion,
     ];
 
