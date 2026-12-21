@@ -25,6 +25,11 @@ export type ChatbotMessageErrorProps = {
     onRetry: () => void;
 };
 
+export type ChatbotMessageQuestionProps = {
+    onSelectQuestion: (question: string) => void;
+    disabled: boolean;
+};
+
 export type ChatbotMessageScrollerProps = {
     useChat: ReturnType<typeof useChat>;
 };

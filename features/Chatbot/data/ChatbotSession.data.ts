@@ -71,6 +71,13 @@ export class ChatbotSession
         this.getChatSession().sendMessage({ text: this.input });
     }
 
+    sendQuestion = (question: string): void => {
+        if (this.isChatBusy())
+            return;
+
+        this.getChatSession().sendMessage({ text: question });
+    };
+
     private stopChatSession(): void {
         this.getChatSession().stop();
     }

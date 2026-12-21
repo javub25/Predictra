@@ -12,12 +12,14 @@ import {
 } from "@/shared/components/organisms";
 
 import { ChatbotAvatar } from "@/features/Chatbot/components/ChatbotAvatar";
+import { ChatbotExampleQuestions, EXAMPLE_QUESTIONS } from "@/features/Chatbot/components/ChatbotExampleQuestions";
 import { ChatbotMessageData, ChatbotMessagePresentation } from "@/features/Chatbot/data/ChatbotMessage.data";
 import { ChatbotSession } from "@/features/Chatbot/data/ChatbotSession.data";
 import type {
     ChatbotMessageErrorProps,
     ChatbotMessagePartsProps,
     ChatbotMessageProps,
+    ChatbotMessageQuestionProps,
     ChatbotMessageProviderProps,
     ChatbotMessageScrollerProps,
 } from "@/features/Chatbot/components/ChatbotMessage.types";
@@ -86,7 +88,7 @@ export const ChatbotPendingMessage = () => (
     </MessageScrollerItem>
 );
 
-const ChatbotMessageQuestion = () => (
+const ChatbotMessageQuestion = ({ onSelectQuestion, disabled }: ChatbotMessageQuestionProps) => (
     <div className="my-auto flex flex-col items-center gap-8 py-10 text-center animate-in fade-in-0 slide-in-from-bottom-2 duration-500">
         <div className="flex size-14 items-center justify-center rounded-2xl border bg-muted/50 text-foreground shadow-xs">
             <MessageCircleDashedIcon className="size-6" />
@@ -96,9 +98,14 @@ const ChatbotMessageQuestion = () => (
                 Ask predictions about sports, politics and crypto.
             </h2>
             <p className="mx-auto max-w-sm text-sm text-muted-foreground text-pretty">
-                Who will win the next Ballon D&apos;Or?
+                Pick an example question or write your own below.
             </p>
         </div>
+        <ChatbotExampleQuestions
+            {...EXAMPLE_QUESTIONS}
+            disabled={disabled}
+            onSelect={onSelectQuestion}
+        />
     </div>
 );
 
@@ -136,7 +143,12 @@ export const ChatbotMessageScroller = ({ useChat }: ChatbotMessageScrollerProps)
         <MessageScroller className="flex-1">
             <MessageScrollerViewport aria-label="Conversation">
                 <MessageScrollerContent className="mx-auto w-full max-w-2xl px-4 pt-6 pb-10 sm:px-6">
-                    {!session.hasMessages && <ChatbotMessageQuestion/>}
+                    {!session.hasMessages && (
+                        <ChatbotMessageQuestion
+                            onSelectQuestion={session.sendQuestion}
+                            disabled={session.isChatBusy()}
+                        />
+                    )}
 
                     {session.hasMessages && <ChatbotMessagesMarker />}
 

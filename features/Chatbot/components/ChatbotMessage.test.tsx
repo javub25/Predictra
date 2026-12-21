@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Chat, useChat } from '@ai-sdk/react';
 import type { ChatTransport, UIMessage } from 'ai';
 
@@ -11,6 +11,7 @@ import {
     ChatbotMessageProvider,
     ChatbotMessageScroller,
 } from '@/features/Chatbot/components/ChatbotMessage';
+import { EXAMPLE_QUESTIONS } from '@/features/Chatbot/components/ChatbotExampleQuestions';
 import { USER_PROMPT } from '@/features/Chatbot/test/Chatbot.constants';
 
 type SendMessages = ChatTransport<UIMessage>['sendMessages'];
@@ -51,6 +52,20 @@ const createTextMessage = (text: string): UIMessage => ({
 const renderChatbotMessage = (message: UIMessage) =>
     renderWithProvider(<ChatbotMessage message={message} isPending={false} />);
 
+const getExampleQuestionButton = (question: string) =>
+    screen.getByRole('button', { name: question });
+
+const clickExampleQuestion = (question: string) =>
+    fireEvent.click(getExampleQuestionButton(question));
+
+const getLastSentText = (sendMessages: ReturnType<typeof vi.fn<SendMessages>>) => {
+    const [firstCallOptions] = sendMessages.mock.calls[0];
+    const lastSentMessage = firstCallOptions.messages.at(-1);
+    const [firstPart] = lastSentMessage?.parts ?? [];
+
+    return firstPart?.type === 'text' ? firstPart.text : undefined;
+};
+
 afterEach(cleanup);
 
 
@@ -84,13 +99,32 @@ describe('When useChat shows a submitted status', () =>
 
 describe('When session has no messages', () => 
 {
-    it('It should display Who will win the next Ballon', () =>
+    it('It should display every example question', () =>
     {
         const chat = createChat();
+        const exampleQuestions = Object.values(EXAMPLE_QUESTIONS);
 
         renderChatbot(chat);
 
-        expect(screen.getByText(/Who will win the next Ballon/i)).toBeInTheDocument();
+        exampleQuestions.forEach((question) => {
+            expect(getExampleQuestionButton(question)).toBeInTheDocument();
+        });
+    });
+});
+
+describe('When the user clicks an example question', () =>
+{
+    it('It should send that question to the agent', async () =>
+    {
+        const sendMessages = vi.fn<SendMessages>(() => new Promise(() => {}));
+        const chat = createChat(createTransport(sendMessages));
+        const selectedQuestion = EXAMPLE_QUESTIONS.bitcoinQuestion;
+
+        renderChatbot(chat);
+        clickExampleQuestion(selectedQuestion);
+
+        await waitFor(() => expect(sendMessages).toHaveBeenCalledOnce());
+        expect(getLastSentText(sendMessages)).toBe(selectedQuestion);
     });
 });
 
