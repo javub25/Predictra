@@ -111,7 +111,7 @@ export class PolymarketMarketSelector
         return isMarketAvailable;
     }
 
-    private static listOpenMarkets(events: PolymarketEventResponse[]): EventWithMarket[]
+    public static listOpenMarkets(events: PolymarketEventResponse[]): EventWithMarket[]
     {
         const eventMarkets = events.flatMap((event) => this.createEventWithMarkets(event));
 

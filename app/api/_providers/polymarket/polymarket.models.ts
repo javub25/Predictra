@@ -21,9 +21,11 @@ export interface PolymarketMarketResponse {
 }
 
 export interface PolymarketEventResponse {
+    id?: string;
     title: string;
     eventUrlMarket: string;
     closed?: boolean;
+    endDate?: string;
     markets?: PolymarketMarketResponse[];
     tags?: string[];
 }
