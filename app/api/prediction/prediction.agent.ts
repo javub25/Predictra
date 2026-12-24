@@ -11,6 +11,7 @@ import {
 import { createOllama } from 'ollama-ai-provider-v2';
 import { predictionPromptValidation } from '@/app/api/prediction/prediction.validation';
 import { PolymarketData } from '@/app/api/_providers/polymarket/polymarket.data';
+import type { PredictionMessageMetadata } from '@/features/Chatbot/data/ChatbotDownload.data';
 import { getReplyLanguage } from '@/features/Prediction/lib/language.detector';
 
 import {
@@ -149,7 +150,7 @@ export class PredictionAgent {
             return validationResponse;
         }
 
-        const sourcesForPrompt = await new PolymarketData().getSourcesForPrompt(promptText);
+        const { sources: sourcesForPrompt, shareMarketId } = await new PolymarketData().getPromptContext(promptText);
 
         const replyLanguage = getReplyLanguage(promptText);
 
@@ -157,8 +158,13 @@ export class PredictionAgent {
 
         const result = await this.getStreamingResponse([userRequest], instructions);
 
+        const messageMetadata: PredictionMessageMetadata = { shareMarketId };
+
         return createUIMessageStreamResponse({
-            stream: toUIMessageStream({ stream: result.stream }),
+            stream: toUIMessageStream({
+                stream: result.stream,
+                messageMetadata: () => messageMetadata,
+            }),
         });
     }
 }
