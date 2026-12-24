@@ -8,10 +8,38 @@ on:
 
 permissions:
   contents: read
-    
+
 jobs:
   run-tests:
     name: Run Predictra Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: check:dependencies
+        run: npm ci
+
+      - name: check:build
+        run: npm run build
+
+      - name: check:lint
+        run: npm run lint
+
+      - name: check:test-pass
+        run: npm run test
+
+      - name: check:typecheck
+        run: npm run typecheck
+
+  run-e2e-tests:
+    name: Run Predictra E2E Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -49,14 +77,5 @@ jobs:
 
           echo "Server is ready!"
 
-      - name: check:build
-        run: npm run build
-
-      - name: check:lint
-        run: npm run lint
-
-      - name: check:test-pass
-        run: npm run test
-
-      - name: check:typecheck
-        run: npm run typecheck
+      - name: check:e2e-pass
+        run: npx playwright test

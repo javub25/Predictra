@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- Background tile -->
+  <rect width="40" height="40" rx="10" fill="#ffffff"/>
+
+  <!-- Historical probability trend: start, rise, short dip, latest probability -->
+  <path d="M8 29 L15 21 L20 25 L27 16" fill="none" stroke="#0b1020" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Dashed forecast from the latest probability to the predicted one -->
+  <path d="M27 16 L31 11" fill="none" stroke="#0b1020" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="2 3"/>
+
+  <!-- Predicted probability point -->
+  <circle cx="31" cy="11" r="3.5" fill="#0b1020"/>
+</svg>
