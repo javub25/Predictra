@@ -14,6 +14,7 @@ import {
 import { ChatbotAvatar } from "@/features/Chatbot/components/ChatbotAvatar";
 import { ChatbotExampleQuestions, EXAMPLE_QUESTIONS } from "@/features/Chatbot/components/ChatbotExampleQuestions";
 import { ChatbotMessageData, ChatbotMessagePresentation } from "@/features/Chatbot/data/ChatbotMessage.data";
+import { ChatbotDownload } from "@/features/Chatbot/components/ChatbotDownload";
 import { ChatbotSession } from "@/features/Chatbot/data/ChatbotSession.data";
 import type {
     ChatbotMessageErrorProps,
@@ -66,11 +67,13 @@ export const ChatbotMessage = ({ message, isPending }: ChatbotMessageProps) => {
                     {chatMessage.isStreamingPlaceholder && <ChatbotMessageThinking />}
 
                     {chatMessage.hasText && (
-                        <ChatbotMessageParts 
-                            chatMessage={chatMessage} 
-                            presentation={presentation} 
+                        <ChatbotMessageParts
+                            chatMessage={chatMessage}
+                            presentation={presentation}
                         />
                     )}
+
+                    <ChatbotDownload chatMessage={chatMessage} />
                 </MessageContent>
             </Message>
         </MessageScrollerItem>
