@@ -1,5 +1,6 @@
 import {
     PolymarketMapper,
+    type PolymarketApiEvent,
     type PolymarketApiMarket,
     type PolymarketApiSearchResult,
 } from './polymarket.mapper';
@@ -43,6 +44,12 @@ export class PolymarketHttp {
         return PolymarketMapper.createMarketPrediction(PolymarketMapper.createMarketResponse(apiMarket));
     }
 
+    public async getEventById(eventId: string): Promise<PolymarketEventResponse> {
+        const apiEvent = await this.requestJson<PolymarketApiEvent>(`/events/${encodeURIComponent(eventId)}`);
+
+        return PolymarketMapper.createEventResponse(apiEvent);
+    }
+
     private createSearchEventList(searchResult: PolymarketApiSearchResult): PolymarketEventResponse[] 
     {
         const apiEvents = searchResult.events ?? [];
@@ -76,7 +83,7 @@ export class PolymarketConnectionError extends Error
     }
 }
 
-class PolymarketNotFoundError extends Error 
+export class PolymarketNotFoundError extends Error 
 {
     public readonly status = 404;
 

@@ -11,9 +11,11 @@ export interface PolymarketApiMarket extends Omit<PolymarketMarketResponse, 'mar
 }
 
 export interface PolymarketApiEvent {
+    id?: string;
     title: string;
     slug: string;
     closed?: boolean;
+    endDate?: string;
     markets?: PolymarketApiMarket[];
     tags?: { slug: string }[];
 }
@@ -66,15 +68,17 @@ export class PolymarketMapper {
         return { ...marketFields, marketUrl: slug };
     }
 
-    public static createEventResponse({ slug, closed, markets, title, tags }: PolymarketApiEvent): PolymarketEventResponse 
+    public static createEventResponse({ id, slug, closed, endDate, markets, title, tags }: PolymarketApiEvent): PolymarketEventResponse 
     {
         const marketResponses = markets?.map(PolymarketMapper.createMarketResponse);
         const tagUrl = tags?.map((tag) => tag.slug);
 
         return {
+            id,
             title,
             eventUrlMarket: slug,
             closed,
+            endDate,
             markets: marketResponses,
             tags: tagUrl,
         };

@@ -11,7 +11,7 @@ import {
 import { PolymarketMapper } from '../polymarket.mapper';
 import { PolymarketCryptoMatcher } from './crypto.matcher';
 
-class PolymarketFormatOutcomes
+export class PolymarketFormatOutcomes
 {
     private static readonly YES_OUTCOME_NAME = 'Yes';
     private static readonly NO_OUTCOME_NAME = 'No';
@@ -196,7 +196,7 @@ export class PolymarketSourceFormatter
         return `${percentageWithOneDecimal}%`;
     }
 
-    private static formatAsPercentage(probability: number): string 
+    public static formatAsPercentage(probability: number): string 
     {
         const ONE_DECIMAL_MULTIPLIER = 10;
 
