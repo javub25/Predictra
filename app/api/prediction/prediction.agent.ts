@@ -9,40 +9,15 @@ import {
 } from 'ai';
 
 import { createOllama } from 'ollama-ai-provider-v2';
-import { LanguageDetector } from '@prospectbase/lingua';
 import { predictionPromptValidation } from '@/app/api/prediction/prediction.validation';
 import { PolymarketData } from '@/app/api/_providers/polymarket/polymarket.data';
+import { getReplyLanguage } from '@/features/Prediction/lib/language.detector';
 
 import {
     type AnswerSectionHeadings,
     type ReplyLanguage,
-    DEFAULT_REPLY_LANGUAGE,
-    REPLY_LANGUAGES_BY_ISO_CODE,
-    SUPPORTED_LANGUAGE_CODES,
     getLanguageDirective,
-    isSupportedLanguageCode,
 } from '@/features/Prediction/data/languages.data';
-
-const MINIMUM_CONFIDENCE_GAP_BETWEEN_TOP_LANGUAGES = 0.1;
-
-let sharedLanguageDetector: LanguageDetector | undefined;
-
-function getLanguageDetector(): LanguageDetector {
-    sharedLanguageDetector ??= new LanguageDetector(SUPPORTED_LANGUAGE_CODES, {
-        minimumRelativeDistance: MINIMUM_CONFIDENCE_GAP_BETWEEN_TOP_LANGUAGES,
-    });
-    return sharedLanguageDetector;
-}
-
-export function getReplyLanguage(latestQuestion: string): ReplyLanguage {
-    const { language: detectedLanguageCode } = getLanguageDetector().detect(latestQuestion);
-
-    if (!isSupportedLanguageCode(detectedLanguageCode)) {
-        return DEFAULT_REPLY_LANGUAGE;
-    }
-
-    return REPLY_LANGUAGES_BY_ISO_CODE[detectedLanguageCode];
-}
 
 const agentEnvironment = 
 {

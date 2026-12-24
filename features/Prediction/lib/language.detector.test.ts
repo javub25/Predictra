@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getReplyLanguage } from '@/app/api/prediction/prediction.agent';
+import { getReplyLanguage } from '@/features/Prediction/lib/language.detector';
 import { REPLY_LANGUAGES_BY_ISO_CODE } from '@/features/Prediction/data/languages.data';
 
 const { 
@@ -36,7 +36,21 @@ describe('Reply language detected by Lingua', () =>
         );
     });
 
-    describe('Uses English for unsupported languages', () => 
+    describe('Tells Spanish from Portuguese when the question names a Brazilian player', () => {
+        const QUESTIONS_WITH_PLAYER_NAMES = [
+            { question: 'Raphinha será el máximo goleador de la liga esta temporada?', expectedLanguage: SPANISH },
+            { question: 'Vinicius vai ser o artilheiro do campeonato?', expectedLanguage: PORTUGUESE },
+        ];
+
+        it.each(QUESTIONS_WITH_PLAYER_NAMES)(
+            'replies in $expectedLanguage.languageName to "$question"',
+            ({ question, expectedLanguage }) => {
+                expect(getReplyLanguage(question).sectionHeadings).toEqual(expectedLanguage.sectionHeadings);
+            },
+        );
+    });
+
+    describe('Uses English for unsupported languages', () =>
     {
         const ArabicQuestion = 'من سيفوز بالكرة الذهبية؟';
         const RussianQuestion = 'Кто выиграет Золотой мяч?';
@@ -48,7 +62,10 @@ describe('Reply language detected by Lingua', () =>
 
         it.each(UNSUPPORTED_LANGUAGE_QUESTIONS)('it returns English answer for "%s"', (question) => 
         {
-            expect(getReplyLanguage(question).sectionHeadings).toEqual(ENGLISH.sectionHeadings);
+            const replyLanguageQuestion = getReplyLanguage(question).sectionHeadings;
+            const expectedEnglishHeading = ENGLISH.sectionHeadings;
+
+            expect(replyLanguageQuestion).toEqual(expectedEnglishHeading);
         });
     });
 });
