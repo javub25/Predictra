@@ -7,7 +7,7 @@ export class ChatbotMessageData
 {
     constructor(
         private readonly message: UIMessage,
-        private readonly isPending: boolean,
+        readonly isPending: boolean,
     ) {}
 
     static getLastChatMessage(messages: UIMessage[]): UIMessage | undefined {
@@ -36,6 +36,10 @@ export class ChatbotMessageData
 
     get isStreamingPlaceholder(): boolean {
         return !this.isUser && !this.hasText && this.isPending;
+    }
+
+    get metadata(): UIMessage['metadata'] {
+        return this.message.metadata;
     }
 }
 
