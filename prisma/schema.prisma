@@ -1,36 +1,110 @@
-// use prisma-8
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+// The connection URL lives in prisma.config.ts.
+datasource db {
+  provider = "postgresql"
+}
 
 //Supabase Tables
 
-// Stores individual chatbot conversations with a user.
-// Each conversation could contain multiple messages between user and AI.
-model Conversation {
-  id        String   @id @default(cuid())
-  userId    String
-  title     String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  messages Message[]
-
-  // Enables Row-Level Security for message data.
-  @@rls
+// What really happened with a pick.
+enum PickResult {
+  pending
+  won
+  lost
+  cancelled
 }
 
-// Stores user messages and AI responses.
-// Each message belongs to a single conversation.
+// Stores what a user thinks will happen in a Polymarket event.
 
-model Message {
-  id             String   @id @default(cuid())
-  conversationId String
-  userMessage    String
-  modelMessage   String
-  createdAt      DateTime @default(now())
+// Linked to User through userId.
+// One user can have many picks, and deleting the user deletes them too.
 
-  conversation Conversation @relation(
-    fields: [conversationId],
-    references: [id],
-    onDelete: Cascade
-  )
-  @@rls
+model Pick {
+  id          String     @id @default(uuid(7))
+  userId      String
+  eventId     String
+  eventTitle  String
+  picked      String
+  probability Float
+  result      PickResult @default(pending)
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, eventId])
+}
+
+
+//Better Auth tables 
+
+//They are generated with `npx auth generate`
+
+//name, email, whether the email is verified
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  picks         Pick[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+//who is logged in, and until when
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+//how each user logs in
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+//temporary codes for confirming an email
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
 }

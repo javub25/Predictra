@@ -17,7 +17,7 @@ const eslintConfig = defineConfig([
     ".claude/**",
     ".cursor/**",
     ".devin/**",
-    "prisma/schema.d.ts",
+    "generated/prisma/**",
   ]),
 ]);
 

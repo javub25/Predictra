@@ -1,19 +1,18 @@
 import { loadEnvConfig } from "@next/env";
-import { defineConfig as ormConfig } from "@prisma/orm-postgres/config";
-import { definePrismaConfig } from "prisma/config";
+import { defineConfig } from "prisma/config"
 
-loadEnvConfig(process.cwd(), process.env.NODE_ENV !== "production");
+loadEnvConfig(
+  process.cwd(), 
+  process.env.NODE_ENV !== "production"
+);
 
-const connection = process.env["DIRECT_URL"] ?? process.env["DATABASE_URL"];
-
-export default definePrismaConfig({
-  skills: {
-    agents: ["claude", "cursor", "agents", "devin"],
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  migrations: {
+    path: "prisma/migrations",
   },
-  orm: ormConfig({
-    contract: "./prisma/schema.prisma",
-    db: {
-      connection,
-    },
-  }),
+  datasource: {
+    // Not env(): `prisma generate` runs on install, also in CI where no URL is set.
+    url: process.env["DIRECT_URL"] ?? process.env["DATABASE_URL"],
+  },
 });
