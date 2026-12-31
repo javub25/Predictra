@@ -47,3 +47,7 @@ AUTH-steps-2.md
 .agents/
 .cursor/
 .devin/
+
+# prisma client (created by `prisma generate`)
+/generated/prisma/
+/test-results
