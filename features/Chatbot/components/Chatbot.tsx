@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "lucide-react";
 
+import { AuthMenuContainer } from "@/features/Auth";
 import { useChatbot } from "@/features/Chatbot/components/useChatbot";
 import { useInput } from "@/features/Chatbot/components/useInput";
 import { ChatbotSession } from "@/features/Chatbot/data/ChatbotSession.data";
@@ -34,17 +35,20 @@ export const Chatbot = () =>
                     </p>
                 </div>
             </div>
-            <Button
-                variant="ghost"
-                size="sm"
-                onClick={session.reset}
-                disabled={!session.hasMessages}
-                className="rounded-full text-muted-foreground hover:text-foreground"
-            >
-                <PlusIcon data-icon="inline-start" />
-                <span className="hidden sm:inline">New chat</span>
-                <span className="sr-only sm:hidden">New chat</span>
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={session.reset}
+                    disabled={!session.hasMessages}
+                    className="rounded-full text-muted-foreground hover:text-foreground"
+                >
+                    <PlusIcon data-icon="inline-start" />
+                    <span className="hidden sm:inline">New chat</span>
+                    <span className="sr-only sm:hidden">New chat</span>
+                </Button>
+                <AuthMenuContainer />
+            </div>
         </header>
 
         <ChatbotMessageProvider>
