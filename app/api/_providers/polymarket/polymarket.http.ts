@@ -50,6 +50,23 @@ export class PolymarketHttp {
         return PolymarketMapper.createEventResponse(apiEvent);
     }
 
+    public async findEventById(eventId: string): Promise<PolymarketEventResponse | null>
+    {
+        try
+        {
+            return await this.getEventById(eventId);
+        }
+        catch (error)
+        {
+            const isEventNotFound = error instanceof PolymarketNotFoundError;
+
+            if (isEventNotFound)
+                return null;
+
+            throw error;
+        }
+    }
+
     private createSearchEventList(searchResult: PolymarketApiSearchResult): PolymarketEventResponse[] 
     {
         const apiEvents = searchResult.events ?? [];
