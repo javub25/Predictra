@@ -15,6 +15,7 @@ import { ChatbotAvatar } from "@/features/Chatbot/components/ChatbotAvatar";
 import { ChatbotExampleQuestions, EXAMPLE_QUESTIONS } from "@/features/Chatbot/components/ChatbotExampleQuestions";
 import { ChatbotMessageData, ChatbotMessagePresentation } from "@/features/Chatbot/data/ChatbotMessage.data";
 import { ChatbotDownload } from "@/features/Chatbot/components/ChatbotDownload";
+import { ChatbotPick } from "@/features/Chatbot/components/ChatbotPick";
 import { ChatbotSession } from "@/features/Chatbot/data/ChatbotSession.data";
 import type {
     ChatbotMessageErrorProps,
@@ -73,6 +74,7 @@ export const ChatbotMessage = ({ message, isPending }: ChatbotMessageProps) => {
                         />
                     )}
 
+                    <ChatbotPick chatMessage={chatMessage} />
                     <ChatbotDownload chatMessage={chatMessage} />
                 </MessageContent>
             </Message>
