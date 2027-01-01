@@ -1,13 +1,13 @@
 import {
     PoliticsMarketClassifier,
     PoliticsPredictionComparator,
-    PoliticsSearchTextBuilder,
 } from '@/features/Prediction/models/politics/politics.rules';
 import { POLITICS_CONFIG } from '@/features/Prediction/models/politics/politics.constants';
 import type { PoliticsProbability } from '@/features/Prediction/models/politics/politics.model';
 import { normalizeText } from '@/features/Prediction/lib/prediction.utils';
 import type { EventWithMarket } from '../polymarket.models';
 import { PolymarketMarketRanking } from './market.ranking';
+import { PolymarketPoliticsSearch } from './politics.search';
 
 class PolymarketCandidateRanking
 {
@@ -57,7 +57,7 @@ export class PolymarketPoliticsMatcher
     public static findElectionSearchText(question: string): string | undefined {
         const politicsProbability = PoliticsMarketClassifier.findPoliticsProbability(question);
         
-        return politicsProbability && PoliticsSearchTextBuilder.getPoliticsSearchText(question, politicsProbability);
+        return politicsProbability && PolymarketPoliticsSearch.getPoliticsSearchText(question, politicsProbability);
     }
 
     private static isMarketAboutElection(election: PoliticsProbability, { event, market }: EventWithMarket): boolean {
