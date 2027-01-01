@@ -1,5 +1,6 @@
 import { PolymarketNotFoundError } from '@/app/api/_providers/polymarket/polymarket.http';
-import { MarketNotShareableError, ShareImageGenerator } from '@/app/api/image/generateShareImage';
+import { ShareImageGenerator } from '@/app/api/image/generateShareImage';
+import { MarketNotShareableError } from '@/app/api/image/shareCard.content';
 
 const MARKET_ID_QUERY_PARAMETER = 'market';
 const POLYMARKET_EVENT_ID_FORMAT = /^\d+$/;
