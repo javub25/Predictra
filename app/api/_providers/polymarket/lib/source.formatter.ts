@@ -1,4 +1,5 @@
 import { POLITICS_CONFIG } from '@/features/Prediction/models/politics/politics.constants';
+import { findCryptoProbability, isPricePrediction } from '@/features/Prediction/models/crypto/crypto.rules';
 import { normalizeText } from '@/features/Prediction/lib/prediction.utils';
 import {
     EVENT_PAGE_URL,
@@ -9,7 +10,6 @@ import {
     type PolymarketMarketResponse,
 } from '../polymarket.models';
 import { PolymarketMapper } from '../polymarket.mapper';
-import { PolymarketCryptoMatcher } from './crypto.matcher';
 
 export class PolymarketFormatOutcomes
 {
@@ -307,7 +307,7 @@ export class PolymarketSourceFormatter
     public static formatSourcesForQuestion(question: string, eventMarkets: EventWithMarket[]): string
     {
         const isNotOpenQuestion = !POLITICS_CONFIG.patterns.openQuestion.test(normalizeText(question));
-        const isPriceForecastQuestion = PolymarketCryptoMatcher.findPriceForecastSearchText(question) !== undefined;
+        const isPriceForecastQuestion = isPricePrediction(findCryptoProbability(question));
 
         if (isNotOpenQuestion || isPriceForecastQuestion)
             return this.formatSources(eventMarkets);

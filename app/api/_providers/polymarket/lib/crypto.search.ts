@@ -1,23 +1,43 @@
 import {
     findCryptoProbability,
-    getCryptoSearchText,
-    isPriceForecast,
+    isPricePrediction,
     isSameCryptoPrediction,
     isTargetPriceOfMarket,
 } from '@/features/Prediction/models/crypto/crypto.rules';
-import type { CryptoProbability, PriceForecastModel } from '@/features/Prediction/models/crypto/crypto.model';
+import type { CryptocurrencyModel, CryptoProbability, PriceForecastModel } from '@/features/Prediction/models/crypto/crypto.model';
 import type { EventWithMarket } from '../polymarket.models';
 import { PolymarketMarketRanking } from './market.ranking';
 
-export class PolymarketCryptoMatcher
+const CRYPTO_SEARCH = {
+    priceWithDay: 'price',
+    priceWithoutDay: 'price hit',
+    spaceBetweenWords: ' ',
+    cryptocurrencyNames: {
+        bitcoin: 'Bitcoin',
+        ethereum: 'Ethereum',
+    } satisfies Record<CryptocurrencyModel, string>,
+} as const;
+
+export class PolymarketCryptoSearch
 {
     private static readonly FIRST_MARKET_GOES_BEFORE = -1;
     private static readonly SECOND_MARKET_GOES_BEFORE = 1;
 
+    private static getCryptoSearchText({ cryptocurrency, day, month, year }: PriceForecastModel): string
+    {
+        const cryptocurrencyName = CRYPTO_SEARCH.cryptocurrencyNames[cryptocurrency];
+        const priceWords = day ? CRYPTO_SEARCH.priceWithDay : CRYPTO_SEARCH.priceWithoutDay;
+        const allSearchWords = [cryptocurrencyName, priceWords, month, day, year];
+        const mentionedSearchWords = allSearchWords.filter((searchWord) => searchWord !== undefined);
+        const searchText = mentionedSearchWords.join(CRYPTO_SEARCH.spaceBetweenWords);
+
+        return searchText;
+    }
+
     public static findPriceForecastSearchText(question: string): string | undefined {
         const cryptoProbability = findCryptoProbability(question);
 
-        return isPriceForecast(cryptoProbability) ? getCryptoSearchText(cryptoProbability) : undefined;
+        return isPricePrediction(cryptoProbability) ? this.getCryptoSearchText(cryptoProbability) : undefined;
     }
 
     private static isMarketAboutPriceForecast(priceForecast: CryptoProbability, { event, market }: EventWithMarket): boolean {
@@ -50,7 +70,7 @@ export class PolymarketCryptoMatcher
     public static selectPriceForecastMarkets(question: string, eventMarkets: EventWithMarket[]): EventWithMarket[] | undefined {
         const priceForecast = findCryptoProbability(question);
 
-        if (!isPriceForecast(priceForecast))
+        if (!isPricePrediction(priceForecast))
             return undefined;
 
         const priceForecastMarkets = this.removeMarketsFromOtherForecasts(priceForecast, eventMarkets);

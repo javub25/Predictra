@@ -40,7 +40,10 @@ export type EthereumPriceModel = Omit<PriceForecastModel, 'cryptocurrency'> & {
   cryptocurrency: 'ethereum';
 };
 
-export type CryptoProbability =
-  | CryptoMarketModel
+export type CryptoPricePrediction =
   | BitcoinPriceModel
   | EthereumPriceModel;
+
+export type CryptoProbability =
+  | CryptoMarketModel
+  | CryptoPricePrediction;
