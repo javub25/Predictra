@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
     PoliticsCompetitorDetector,
     PoliticsMarketClassifier,
-    PoliticsSearchTextBuilder,
+    PoliticsPredictionComparator,
 } from '@/features/Prediction/models/politics/politics.rules';
 
 
@@ -41,15 +41,6 @@ describe('Parliamentary elections', () =>
         };
 
         expect(parliamentaryQuestions).toMatchObject(EXPECTED_PARLIAMENTARY_ELECTION_WITH_COUNTRY);
-    });
-
-    it('searches by the question when the country is unknown', () => {
-        const UNKNOWN_COUNTRY = 'atlantis';
-        const QUESTION = `Which party will win the ${UNKNOWN_COUNTRY} parliamentary election?`;
-        const prediction = PoliticsMarketClassifier.matchParliamentaryElectionMarket(QUESTION)!;
-        const politicSearchText = PoliticsSearchTextBuilder.getPoliticsSearchText(QUESTION, prediction);
-
-        expect(politicSearchText).toContain(UNKNOWN_COUNTRY);
     });
 });
 
@@ -105,5 +96,37 @@ describe('Political parties and candidates', () =>
         );
 
         expect(isCompetitorNamed).toBe(EXPECTED_COMPETITOR_MATCH);
+    });
+});
+
+describe('When checking if a market is about the same election the user asked about', () =>
+{
+    const USER_QUESTION = 'Who will win the French presidential election?';
+
+    const COMPARED_MARKETS = [
+        {
+            reason: 'the same election',
+            market: 'Will Candidate A win the French presidential election?',
+            isSame: true,
+        },
+        {
+            reason: 'another country',
+            market: 'Will Candidate A win the Brazil presidential election?',
+            isSame: false,
+        },
+        {
+            reason: 'another type of election',
+            market: 'Which party will win the French parliamentary election?',
+            isSame: false,
+        },
+    ];
+
+    it.each(COMPARED_MARKETS)('it should return $isSame for $reason', ({ market, isSame }) =>
+    {
+        const questionPrediction = PoliticsMarketClassifier.findPoliticsProbability(USER_QUESTION)!;
+        const marketPrediction = PoliticsMarketClassifier.findPoliticsProbability(market)!;
+        const isSamePrediction = PoliticsPredictionComparator.isSamePoliticsPrediction(questionPrediction, marketPrediction);
+
+        expect(isSamePrediction).toBe(isSame);
     });
 });

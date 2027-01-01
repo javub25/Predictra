@@ -78,3 +78,9 @@ export type PoliticsProbability =
   | PartyControlModel
   | PartyNomineeModel
   | HeadOfGovernmentModel;
+
+export type CountryElectionType = (
+  | PresidentialElectionModel
+  | HeadOfGovernmentModel
+  | ParliamentaryElectionModel
+)['type'];

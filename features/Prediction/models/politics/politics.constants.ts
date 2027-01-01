@@ -1,11 +1,20 @@
-import type { 
+import type {
+    CountryElectionType,
     PoliticalCountryModel, 
-    PoliticsProbability, 
     LegislativeChamberModel, 
     NominatingPartyModel,
     ContestedOfficeModel
 } from './politics.model';
-import type { CountryElectionCategory, CountryElectionType, TitleMatchPattern, CountryRule } from './politics.types';
+
+export type TitleMatchPattern<Name> = {
+    name: Name;
+    titlePattern: RegExp;
+};
+
+type CountryElectionCategory =
+    | 'presidential'
+    | 'headGovernment'
+    | 'parliamentary';
 
 export const POLITICS_CONFIG = {
     patterns: {
@@ -54,20 +63,6 @@ export const POLITICS_CONFIG = {
         openQuestion: /^(who|which|what|quien|que|cual)\b/,
 
         partySuffix: / party$/,
-
-        wordsWithoutSearchValue:
-            /\b(who|which|what|party|candidate|will|would|the|a|an|be|is|are|to|of|in|win|wins|winner|next|most likely)\b/g,
-    },
-
-    search: {
-        topics: {
-            'presidential-election': 'presidential election',
-            'parliamentary-election': 'election winner',
-            'head-of-government': 'next prime minister',
-        } satisfies Record<
-            Exclude<PoliticsProbability['type'], 'party-nominee' | 'party-control'>,
-            string
-        >,
     },
 
     countries: {
@@ -94,37 +89,37 @@ export const POLITICS_CONFIG = {
         defaultElectionCategory: 'parliamentary' satisfies CountryElectionCategory,
 
         rules: [
-            { name: 'united-states', searchName: 'US', titlePattern: /\b(us|u s|usa|united states|estados unidos|eeuu|ee uu|american|democrats|republicans|gop|(democratic|republican) (presidential|vice presidential|nominee|nomination))\b/ },
-            { name: 'united-kingdom', searchName: 'UK', titlePattern: /\b(uk|u k|united kingdom|reino unido|britain|british)\b/ },
-            { name: 'france', searchName: 'French', titlePattern: /\b(france|francia|french)\b/ },
-            { name: 'germany', searchName: 'Germany', titlePattern: /\b(germany|alemania|german)\b/ },
-            { name: 'spain', searchName: 'Spain', titlePattern: /\b(spain|espana|spanish)\b/ },
-            { name: 'italy', searchName: 'Italy', titlePattern: /\b(italy|italia|italian)\b/ },
-            { name: 'portugal', searchName: 'Portugal', titlePattern: /\b(portugal|portuguese)\b/ },
-            { name: 'netherlands', searchName: 'Netherlands', titlePattern: /\b(netherlands|paises bajos|dutch)\b/ },
-            { name: 'poland', searchName: 'Poland', titlePattern: /\b(poland|polonia|polish)\b/ },
-            { name: 'hungary', searchName: 'Hungary', titlePattern: /\b(hungary|hungria|hungarian)\b/ },
-            { name: 'greece', searchName: 'Greece', titlePattern: /\b(greece|grecia|greek)\b/ },
-            { name: 'sweden', searchName: 'Sweden', titlePattern: /\b(sweden|suecia|swedish)\b/ },
-            { name: 'finland', searchName: 'Finland', titlePattern: /\b(finland|finlandia|finnish)\b/ },
-            { name: 'estonia', searchName: 'Estonia', titlePattern: /\b(estonia|estonian)\b/ },
-            { name: 'serbia', searchName: 'Serbia', titlePattern: /\b(serbia|serbian)\b/ },
-            { name: 'turkey', searchName: 'Turkey', titlePattern: /\b(turkey|turquia|turkiye|turkish)\b/ },
-            { name: 'israel', searchName: 'Israel', titlePattern: /\b(israel|israeli)\b/ },
-            { name: 'canada', searchName: 'Canada', titlePattern: /\b(canada|canadian)\b/ },
-            { name: 'mexico', searchName: 'Mexico', titlePattern: /(?<!\bnew )\b(mexico|mexican)\b/ },
-            { name: 'brazil', searchName: 'Brazil', titlePattern: /\b(brazil|brasil|brazilian)\b/ },
-            { name: 'argentina', searchName: 'Argentina', titlePattern: /\b(argentina|argentine|argentinian)\b/ },
-            { name: 'colombia', searchName: 'Colombia', titlePattern: /\b(colombia|colombian)\b/ },
-            { name: 'chile', searchName: 'Chile', titlePattern: /\b(chile|chilean)\b/ },
-            { name: 'peru', searchName: 'Peru', titlePattern: /\b(peru|peruvian)\b/ },
-            { name: 'japan', searchName: 'Japan', titlePattern: /\b(japan|japon|japanese)\b/ },
-            { name: 'south-korea', searchName: 'South Korea', titlePattern: /\b(south korean?|corea del sur)\b/ },
-            { name: 'india', searchName: 'India', titlePattern: /\b(india|indian)\b/ },
-            { name: 'australia', searchName: 'Australia', titlePattern: /\b(australia|australian)\b/ },
-            { name: 'new-zealand', searchName: 'New Zealand', titlePattern: /\b(new zealand|nueva zelanda)\b/ },
-            { name: 'nigeria', searchName: 'Nigeria', titlePattern: /\b(nigeria|nigerian)\b/ },
-        ] satisfies CountryRule[],
+            { name: 'united-states', titlePattern: /\b(us|u s|usa|united states|estados unidos|eeuu|ee uu|american|democrats|republicans|gop|(democratic|republican) (presidential|vice presidential|nominee|nomination))\b/ },
+            { name: 'united-kingdom', titlePattern: /\b(uk|u k|united kingdom|reino unido|britain|british)\b/ },
+            { name: 'france', titlePattern: /\b(france|francia|french)\b/ },
+            { name: 'germany', titlePattern: /\b(germany|alemania|german)\b/ },
+            { name: 'spain', titlePattern: /\b(spain|espana|spanish)\b/ },
+            { name: 'italy', titlePattern: /\b(italy|italia|italian)\b/ },
+            { name: 'portugal', titlePattern: /\b(portugal|portuguese)\b/ },
+            { name: 'netherlands', titlePattern: /\b(netherlands|paises bajos|dutch)\b/ },
+            { name: 'poland', titlePattern: /\b(poland|polonia|polish)\b/ },
+            { name: 'hungary', titlePattern: /\b(hungary|hungria|hungarian)\b/ },
+            { name: 'greece', titlePattern: /\b(greece|grecia|greek)\b/ },
+            { name: 'sweden', titlePattern: /\b(sweden|suecia|swedish)\b/ },
+            { name: 'finland', titlePattern: /\b(finland|finlandia|finnish)\b/ },
+            { name: 'estonia', titlePattern: /\b(estonia|estonian)\b/ },
+            { name: 'serbia', titlePattern: /\b(serbia|serbian)\b/ },
+            { name: 'turkey', titlePattern: /\b(turkey|turquia|turkiye|turkish)\b/ },
+            { name: 'israel', titlePattern: /\b(israel|israeli)\b/ },
+            { name: 'canada', titlePattern: /\b(canada|canadian)\b/ },
+            { name: 'mexico', titlePattern: /(?<!\bnew )\b(mexico|mexican)\b/ },
+            { name: 'brazil', titlePattern: /\b(brazil|brasil|brazilian)\b/ },
+            { name: 'argentina', titlePattern: /\b(argentina|argentine|argentinian)\b/ },
+            { name: 'colombia', titlePattern: /\b(colombia|colombian)\b/ },
+            { name: 'chile', titlePattern: /\b(chile|chilean)\b/ },
+            { name: 'peru', titlePattern: /\b(peru|peruvian)\b/ },
+            { name: 'japan', titlePattern: /\b(japan|japon|japanese)\b/ },
+            { name: 'south-korea', titlePattern: /\b(south korean?|corea del sur)\b/ },
+            { name: 'india', titlePattern: /\b(india|indian)\b/ },
+            { name: 'australia', titlePattern: /\b(australia|australian)\b/ },
+            { name: 'new-zealand', titlePattern: /\b(new zealand|nueva zelanda)\b/ },
+            { name: 'nigeria', titlePattern: /\b(nigeria|nigerian)\b/ },
+        ] satisfies TitleMatchPattern<PoliticalCountryModel>[],
     },
 
     chambers: {
