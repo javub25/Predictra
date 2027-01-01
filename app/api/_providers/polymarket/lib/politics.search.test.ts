@@ -4,9 +4,10 @@ import { PolymarketPoliticsSearch } from './politics.search';
 
 const getSearchText = (question: string): string =>
 {
-    const prediction = PoliticsMarketClassifier.findPoliticsProbability(question)!;
+    const probability = PoliticsMarketClassifier.findPoliticsProbability(question)!;
+    const politicsSearchText = PolymarketPoliticsSearch.getPoliticsSearchText(question, probability);
 
-    return PolymarketPoliticsSearch.getPoliticsSearchText(question, prediction);
+    return politicsSearchText;
 };
 
 describe('When the country of the election is known', () =>
