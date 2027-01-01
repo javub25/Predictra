@@ -150,7 +150,7 @@ export class PredictionAgent {
             return validationResponse;
         }
 
-        const { sources: sourcesForPrompt, shareMarketId } = await new PolymarketData().getPromptContext(promptText);
+        const { sources: sourcesForPrompt, shareMarketId, pickOutcomes } = await new PolymarketData().getPromptContext(promptText);
 
         const replyLanguage = getReplyLanguage(promptText);
 
@@ -158,7 +158,9 @@ export class PredictionAgent {
 
         const result = await this.getStreamingResponse([userRequest], instructions);
 
-        const messageMetadata: PredictionMessageMetadata = { shareMarketId };
+        const { languageName } = replyLanguage;
+
+        const messageMetadata: PredictionMessageMetadata = { shareMarketId, pickOutcomes, languageName };
 
         return createUIMessageStreamResponse({
             stream: toUIMessageStream({

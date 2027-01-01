@@ -7,9 +7,11 @@ const SHARE_IMAGE_FILE_EXTENSION = 'png';
 
 export interface PredictionMessageMetadata {
     shareMarketId?: string;
+    pickOutcomes?: string[];
+    languageName?: string;
 }
 
-const isPredictionMessageMetadata = (metadata: unknown): metadata is PredictionMessageMetadata =>
+export const isPredictionMessageMetadata = (metadata: unknown): metadata is PredictionMessageMetadata =>
     typeof metadata === 'object' && metadata !== null;
 
 export class ChatbotDownloadData
@@ -26,17 +28,6 @@ export class ChatbotDownloadData
         return messageMarketId;
     }
 
-    private getDownloadImageConditions()
-    {
-        const isMessageNotPending = !this.message.isPending;
-        const isMessageHasText = this.message.hasText;
-        const isMessageNotUser = !this.message.isUser
-
-        const isFinishedAnswer = isMessageNotUser && isMessageHasText && isMessageNotPending;
-
-        return {isFinishedAnswer};
-    }
-
     private isMessageMarketAvailable(): boolean
     {
         const messageMarketId = this.getMessageMarketId();
@@ -47,7 +38,7 @@ export class ChatbotDownloadData
     get canDownloadShareImage(): boolean
     {
         const hasShareMarket = this.isMessageMarketAvailable();
-        const {isFinishedAnswer} = this.getDownloadImageConditions();
+        const { isFinishedAnswer } = this.message;
 
         const canDownloadImage = isFinishedAnswer && hasShareMarket;
 

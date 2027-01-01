@@ -14,6 +14,8 @@ import {
 import { EXAMPLE_QUESTIONS } from '@/features/Chatbot/components/ChatbotExampleQuestions';
 import { USER_PROMPT } from '@/features/Chatbot/test/Chatbot.constants';
 
+vi.mock('@/app/actions/savePick/savePick.action', () => ({ savePick: vi.fn() }));
+
 type SendMessages = ChatTransport<UIMessage>['sendMessages'];
 
 const createTransport = (sendMessages: SendMessages): ChatTransport<UIMessage> => ({
