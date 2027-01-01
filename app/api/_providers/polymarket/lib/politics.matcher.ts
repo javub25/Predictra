@@ -55,9 +55,15 @@ class PolymarketCandidateRanking
 export class PolymarketPoliticsMatcher
 {
     public static findElectionSearchText(question: string): string | undefined {
-        const politicsProbability = PoliticsMarketClassifier.findPoliticsProbability(question);
-        
-        return politicsProbability && PolymarketPoliticsSearch.getPoliticsSearchText(question, politicsProbability);
+        const election = PoliticsMarketClassifier.findPoliticsProbability(question);
+        const isNotAboutElection = !election;
+
+        if (isNotAboutElection)
+            return undefined;
+
+        const electionSearchText = PolymarketPoliticsSearch.getPoliticsSearchText(question, election);
+
+        return electionSearchText;
     }
 
     private static isMarketAboutElection(election: PoliticsProbability, { event, market }: EventWithMarket): boolean {
