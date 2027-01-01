@@ -28,27 +28,26 @@ type SearchTextSpecification = (context: SearchTextContext) => boolean;
 
 export class PolymarketPoliticsSearch
 {
-    private static replaceSearchValueBySingleSpace(question: string): string {
-        return question.replace(POLITICS_SEARCH.wordsWithoutSearchValue, ' ');
+    private static replaceWordsWithoutSearchValueWithSpaces(text: string): string {
+        return text.replace(POLITICS_SEARCH.wordsWithoutSearchValue, ' ');
     }
 
-    private static separateKeywordsBySingleSpace(question: string): string {
-        return question.replace(/ +/g, ' ');
+    private static mergeRepeatedSpaces(text: string): string {
+        return text.replace(/ +/g, ' ');
     }
 
-    private static removeSpacesAroundKeywords(question: string): string {
-        return question.trim();
+    private static removeSpacesAtBothEnds(text: string): string {
+        return text.trim();
     }
 
-    private static removeWordsWithoutSearchValue(question: string): string {
-        const questionToKeywordsSteps: Array<(question: string) => string> = [
-            normalizeText,
-            this.replaceSearchValueBySingleSpace,
-            this.separateKeywordsBySingleSpace,
-            this.removeSpacesAroundKeywords,
-        ];
+    private static getSearchKeywords(question: string): string
+    {
+        const normalizedQuestion = normalizeText(question);
+        const keywordsWithExtraSpaces = this.replaceWordsWithoutSearchValueWithSpaces(normalizedQuestion);
+        const keywordsWithSingleSpaces = this.mergeRepeatedSpaces(keywordsWithExtraSpaces);
+        const searchKeywords = this.removeSpacesAtBothEnds(keywordsWithSingleSpaces);
 
-        return questionToKeywordsSteps.reduce((searchKeywords, applyStep) => applyStep(searchKeywords), question);
+        return searchKeywords;
     }
 
     private static capitalizeFirstLetter(word: string): string {
@@ -92,7 +91,7 @@ export class PolymarketPoliticsSearch
     }
 
     private static createQuestionSearchText({ question }: SearchTextContext): string {
-        return this.removeWordsWithoutSearchValue(question);
+        return this.getSearchKeywords(question);
     }
 
     private static createCountrySearchText({ politicsProbability, countryName }: SearchTextContext): string {
