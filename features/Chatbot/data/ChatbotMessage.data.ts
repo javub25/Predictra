@@ -38,6 +38,16 @@ export class ChatbotMessageData
         return !this.isUser && !this.hasText && this.isPending;
     }
 
+    get isFinishedAnswer(): boolean
+    {
+        const isAnswer = !this.isUser;
+        const hasText = this.hasText;
+        const isNotPending = !this.isPending;
+        const isFinished = hasText && isNotPending;
+        
+        return isAnswer && isFinished;
+    }
+
     get metadata(): UIMessage['metadata'] {
         return this.message.metadata;
     }
