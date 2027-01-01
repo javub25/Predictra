@@ -244,4 +244,19 @@ describe('Outcomes the user can pick', () =>
 
         expect(pickOutcomes).toEqual(['Yes', 'No']);
     });
+
+    it('offers every candidate of the event when another event fills the prompt', async () =>
+    {
+        const RIVAL_PROBABILITIES = [0.50, 0.40, 0.30, 0.20];
+        const rivalMarkets = RIVAL_PROBABILITIES.map((probability, index) =>
+            createYesNoMarket(`Will Rival ${index} be the F1 Drivers Champion?`, probability, `Rival ${index}`));
+
+        const driversEvent = { ...createEvent('F1 Drivers Champion', [FAVOURITE_MARKET, OUTSIDER_MARKET]), id: EVENT_ID };
+        const otherEvent = { ...createEvent('F1 Drivers Champion', rivalMarkets), id: '999', eventUrlMarket: 'other-event' };
+        const polymarketData = new PolymarketData(fakeEventSearchReturning([driversEvent, otherEvent]));
+        const { shareMarketId, pickOutcomes } = await polymarketData.getPromptContext(QUESTION);
+        const expectedPicks = { shareMarketId: EVENT_ID, pickOutcomes: ['Driver A', 'Driver B'] };
+
+        expect({ shareMarketId, pickOutcomes }).toEqual(expectedPicks);
+    });
 });

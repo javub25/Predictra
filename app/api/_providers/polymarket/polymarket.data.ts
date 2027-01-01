@@ -13,6 +13,8 @@ export interface PolymarketPromptContext {
 }
 
 export class PolymarketData {
+    private static readonly MAX_MARKETS_TO_PICK = 5;
+
     constructor(private readonly eventSearcher: PolymarketEventSearcher = new PolymarketHttp()) {}
 
     private async getSearchEvents(searchText: string)
@@ -61,13 +63,24 @@ export class PolymarketData {
         return rankedOutcomes;
     }
 
+    private listEventMarketsWithPromptFirst(eventMarkets: EventWithMarket[]): EventWithMarket[]
+    {
+        const [{ event: topEvent }] = eventMarkets;
+        const marketsInPrompt = eventMarkets.filter(({ event }) => event === topEvent);
+        const isInPrompt = ({ market }: EventWithMarket) => marketsInPrompt.some((promptMarket) => promptMarket.market === market);
+        const rankedMarkets = PolymarketData.rankOpenMarketsByProbability(topEvent);
+        const marketsNotInPrompt = rankedMarkets.filter((eventMarket) => !isInPrompt(eventMarket));
+
+        return [...marketsInPrompt, ...marketsNotInPrompt];
+    }
+
     private getPickOutcomes(eventMarkets: EventWithMarket[]): string[]
     {
-        const [topEventMarket] = eventMarkets;
-        const marketsFromSameEvent = eventMarkets.filter(({ event }) => event === topEventMarket.event);
-        const outcomesToShow = PolymarketData.getOutcomesToShow(marketsFromSameEvent);
-        const outcomeNames = outcomesToShow.map(({ name }) => name);
-        
+        const allEventMarkets = this.listEventMarketsWithPromptFirst(eventMarkets);
+        const marketsToPick = allEventMarkets.slice(0, PolymarketData.MAX_MARKETS_TO_PICK);
+        const outcomesToPick = marketsToPick.flatMap((eventMarket) => PolymarketFormatOutcomes.selectOutcomesToShow(eventMarket, allEventMarkets));
+        const outcomeNames = outcomesToPick.map(({ name }) => name);
+
         return outcomeNames;
     }
 
