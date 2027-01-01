@@ -1,6 +1,9 @@
 import { test, expect, type APIRequestContext, type APIResponse } from '@playwright/test';
 import type { PolymarketEventResponse, PolymarketMarketResponse } from '@/app/api/_providers/polymarket/polymarket.models';
-import { buildShareCardData, getMarketEvent, RESOLUTION_DATE_TIME_ZONE } from './generateShareImage';
+import { PolymarketHttp } from '@/app/api/_providers/polymarket/polymarket.http';
+import { RESOLUTION_DATE_TIME_ZONE, ShareCardContentBuilder } from './shareCard.content';
+
+const polymarketHttp = new PolymarketHttp();
 
 const MARKET_BALLONDOR_ID = '1263375';
 
@@ -135,11 +138,11 @@ test.describe("Men's Ballon d'Or share image API", () =>
     });
 });
 
-test.describe("Men's Ballon d'Or share card data", () =>
+test.describe("Men's Ballon d'Or share card content", () =>
 {
     test('should identify the requested market', async () =>
     {
-        const event = await getMarketEvent(MARKET_BALLONDOR_ID);
+        const event = await polymarketHttp.getEventById(MARKET_BALLONDOR_ID);
         const eventId = event.id;
 
         expect(eventId).toBe(MARKET_BALLONDOR_ID);
@@ -147,20 +150,20 @@ test.describe("Men's Ballon d'Or share card data", () =>
 
     test('should display the correct market question', async () =>
     {
-        const event = await getMarketEvent(MARKET_BALLONDOR_ID);
+        const event = await polymarketHttp.getEventById(MARKET_BALLONDOR_ID);
         const marketQuestion = event.title;
-        const shareCardData = buildShareCardData(event);
-        const cardQuestion = shareCardData.question;
+        const shareCardContent = ShareCardContentBuilder.buildShareCardContent(event);
+        const cardQuestion = shareCardContent.question;
 
         expect(cardQuestion).toBe(marketQuestion);
     });
 
     test('should display the three most likely outcomes with their correct names', async () =>
     {
-        const event = await getMarketEvent(MARKET_BALLONDOR_ID);
-        const shareCardData = buildShareCardData(event);
+        const event = await polymarketHttp.getEventById(MARKET_BALLONDOR_ID);
+        const shareCardContent = ShareCardContentBuilder.buildShareCardContent(event);
 
-        const displayedOutcomeNames = shareCardData.topOutcomes.map(({ name }) => name);
+        const displayedOutcomeNames = shareCardContent.topOutcomes.map(({ name }) => name);
         const mostLikelyOutcomeNames = getMostLikelyOutcomeNames(event);
 
         expect(displayedOutcomeNames).toEqual(mostLikelyOutcomeNames);
@@ -168,7 +171,7 @@ test.describe("Men's Ballon d'Or share card data", () =>
 
     test('should have an end date for the event', async () =>
     {
-        const event = await getMarketEvent(MARKET_BALLONDOR_ID);
+        const event = await polymarketHttp.getEventById(MARKET_BALLONDOR_ID);
         const endDate = event.endDate;
 
         expect(endDate).toEqual(expect.any(String));
@@ -176,11 +179,11 @@ test.describe("Men's Ballon d'Or share card data", () =>
 
     test('should display the event end date as the resolution date', async () =>
     {
-        const event = await getMarketEvent(MARKET_BALLONDOR_ID);
-        const shareCardData = buildShareCardData(event);
+        const event = await polymarketHttp.getEventById(MARKET_BALLONDOR_ID);
+        const shareCardContent = ShareCardContentBuilder.buildShareCardContent(event);
 
         const expectedResolutionDay = getExpectedResolutionDay(event);
-        const displayedResolutionDay = parseDisplayedCalendarDay(shareCardData.resolutionDate);
+        const displayedResolutionDay = parseDisplayedCalendarDay(shareCardContent.resolutionDate);
 
         expect(displayedResolutionDay).toBe(expectedResolutionDay);
     });
