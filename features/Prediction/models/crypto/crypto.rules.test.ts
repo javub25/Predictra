@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-    findCryptoProbability,
-    matchBitcoinPriceMarket,
-} from '@/features/Prediction/models/crypto/crypto.rules';
+import { findCryptoProbability } from '@/features/Prediction/models/crypto/crypto.rules';
 
 describe('Cryptocurrency predictions', () => {
     const CRYPTO_MARKET_QUESTION = 'Will the crypto market cap reach $5 trillion?';
@@ -28,6 +25,6 @@ describe('Bitcoin target price', () => {
     const TARGET_PRICE_QUESTION = 'Will BTC reach 150k?';
 
     it("should recognize the target price in a question", () => {
-        expect(matchBitcoinPriceMarket(TARGET_PRICE_QUESTION)?.targetPrice).toBe(TARGET_PRICE);
+        expect(findCryptoProbability(TARGET_PRICE_QUESTION)).toMatchObject({ cryptocurrency: 'bitcoin', targetPrice: TARGET_PRICE });
     })
 });

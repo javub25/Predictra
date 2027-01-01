@@ -1,164 +1,263 @@
 import { normalizeText } from '@/features/Prediction/lib/prediction.utils';
+import { CRYPTOCURRENCY_CONFIG } from './crypto.constants';
 import type {
-    BitcoinPriceModel,
     CryptocurrencyModel,
-    CryptoMarketModel,
+    CryptoPricePrediction,
     CryptoProbability,
-    EthereumPriceModel,
     ForecastDateModel,
     ForecastMonthModel,
     PriceForecastModel,
 } from './crypto.model';
 
-const CRYPTOCURRENCY_PATTERNS: Record<CryptocurrencyModel, RegExp> = {
-    bitcoin: /\b(bitcoin(?! (?:cash|sv)\b)|btc)\b/,
-    ethereum: /\b(ethereum(?! classic\b)|ether|eth(?! zurich\b))\b/,
+type PredictionStrategy = {
+    matchesTitle: (normalizedTitle: string) => boolean;
+    createPrediction: (title: string) => CryptoProbability;
+};
+type PredictionComparison = (question: CryptoProbability, market: CryptoProbability) => boolean;
+
+const { predictionTypes, names, words, price, date } = CRYPTOCURRENCY_CONFIG;
+
+const CRYPTOCURRENCIES = Object.keys(names.inTitle) as CryptocurrencyModel[];
+const MONTHS = Object.keys(date.monthNamesInEnglishAndSpanish) as ForecastMonthModel[];
+
+export const isPricePrediction = (prediction?: CryptoProbability): prediction is CryptoPricePrediction => {
+    const isPricePrediction = prediction?.type === predictionTypes.price;
+
+    return isPricePrediction;
 };
 
-const CRYPTOCURRENCY_SEARCH_NAMES: Record<CryptocurrencyModel, string> = {
-    bitcoin: 'Bitcoin',
-    ethereum: 'Ethereum',
-};
+class CryptoTitlePriceFinder {
+    private static looksLikePrice([, dollarSign, amount, unit]: RegExpMatchArray): boolean {
+        const hasDollarSignOrUnit = Boolean(dollarSign || unit);
+        const isLargeEnoughToBePrice = price.largeEnoughToBePrice.test(amount);
 
-const MONTH_PATTERNS: Record<ForecastMonthModel, string> = {
-    January: 'january|jan|enero',
-    February: 'february|feb|febrero',
-    March: 'march|marzo',
-    April: 'april|apr|abril',
-    May: '(?<=\\b(?:in|on|by|before|until) )may|may(?= \\d)|mayo',
-    June: 'june|jun|junio',
-    July: 'july|jul|julio',
-    August: 'august|aug|agosto',
-    September: 'september|sept|sep|septiembre',
-    October: 'october|oct|octubre',
-    November: 'november|nov|noviembre',
-    December: 'december|dec|diciembre',
-};
+        const isPrice = hasDollarSignOrUnit || isLargeEnoughToBePrice;
 
-const FORECAST_YEAR = /\b20\d{2}\b/;
-const PRICE_UNITS: Record<string, number> = {
-    k: 1_000,
-    mil: 1_000,
-    m: 1_000_000,
-    million: 1_000_000,
-    millon: 1_000_000,
-    'millón': 1_000_000,
-};
-const PRICE_AMOUNT = /(\$)?\s?(\d+(?:[.,]\d+)*)\s?(million|millón|millon|mil|k|m)?(?![\p{L}\d])/giu;
-const FULLY_WRITTEN_PRICE = /^(\d{1,3}([.,]\d{3})+|\d{5,})$/;
-const THOUSANDS_SEPARATOR = /[.,](?=\d{3}(?!\d))/g;
-
-const CRYPTO_TOPIC =
-    /\b(crypto(?! com arena\b)|cryptos|cryptocurrency|cryptocurrencies|cripto|criptos|criptomonedas?|altcoins?|memecoins?|stablecoins?|bitcoin|btc|ethereum|ether|eth(?! zurich\b)|solana|xrp|dogecoin|cardano|litecoin|bnb)\b/;
-const FORECAST =
-    /\b(will|going to|next|predictions?|forecasts?|odds|chances?|probability|(by|before)\b.*\b20\d{2}|sera|habra|aprobara|proxim[oa]|prediccion(es)?|pronosticos?|probabilidad)\b/;
-const PRICE_MOVEMENT =
-    /\b(prices?|worth|hits?|reach|reaches|above|below|between|(over|under|less than|greater than) \d\w*|up or down|dips?|drops?|falls?|rises?|crash|surpass|exceed|cross|all time high|ath|precios?|llegara|alcanzara|superara|subira|bajara|caera|valdra)\b/;
-const OTHER_MEASURE =
-    /\b(dominance|market cap|market capitalization|capitalizacion|etfs?|inflows?|outflows?|hash ?rate|reserves?|reservas?|holdings?|treasury|microstrategy|gas|supply)\b/;
-
-const isPriceForecastMarket = (normalizedTitle: string): boolean =>
-    PRICE_MOVEMENT.test(normalizedTitle) && !OTHER_MEASURE.test(normalizedTitle);
-
-const isAboutOnly = (cryptocurrency: CryptocurrencyModel, normalizedTitle: string): boolean =>
-    Object.entries(CRYPTOCURRENCY_PATTERNS).every(([name, titlePattern]) =>
-        titlePattern.test(normalizedTitle) === (name === cryptocurrency));
-
-const findTargetPrice = (title: string): number | undefined => {
-    for (const [, currency, amount, unit] of title.matchAll(PRICE_AMOUNT)) {
-        if (currency || unit || FULLY_WRITTEN_PRICE.test(amount)) {
-            const price = Number(amount.replace(THOUSANDS_SEPARATOR, '').replace(',', '.'));
-
-            return Math.round(price * (unit ? PRICE_UNITS[unit.toLowerCase()] : 1));
-        }
+        return isPrice;
     }
 
-    return undefined;
-};
+    private static getPriceAmount(amount: string)
+    {
+        const amountWithoutSeparators = amount.replace(price.separatorsToRemove, '');
+        const priceAmount = Number(amountWithoutSeparators.replace(price.decimalComma, price.decimalPoint));
 
-const findForecastDay = (normalizedTitle: string, monthPattern: string): number | undefined => {
-    const dayMatch = normalizedTitle.match(new RegExp(`\\b(?:${monthPattern}) (\\d{1,2})\\b|\\b(\\d{1,2}) (?:de )?(?:${monthPattern})\\b`));
-    const day = dayMatch?.[1] ?? dayMatch?.[2];
+        return priceAmount;
+    }
 
-    return day ? Number(day) : undefined;
-};
+    private static getUnitValue(unit: string)
+    {
+        const unitValue = unit ? price.unitMultipliers[unit.toLowerCase()] : price.valueWithoutUnit;
+        return unitValue;
+    }
 
-const findForecastDate = (normalizedTitle: string): ForecastDateModel => {
-    const monthRules = Object.entries(MONTH_PATTERNS) as [ForecastMonthModel, string][];
-    const monthRule = monthRules.find(([, monthPattern]) => new RegExp(`\\b(?:${monthPattern})\\b`).test(normalizedTitle));
-    const yearMatch = normalizedTitle.match(FORECAST_YEAR);
+    private static getFullPrice([, , amount, unit]: RegExpMatchArray): number 
+    {
+        const priceAmount = this.getPriceAmount(amount);
+        const unitValue = this.getUnitValue(unit);
+        const fullPrice = Math.round(priceAmount * unitValue);
+       
+        return fullPrice;
+    }
 
-    return {
-        day: monthRule && findForecastDay(normalizedTitle, monthRule[1]),
-        month: monthRule?.[0],
-        year: yearMatch ? Number(yearMatch[0]) : undefined,
+    static findPriceInTitle(title: string): number | undefined {
+        const numbersInTitle = [...title.matchAll(price.possibleTargetPrice)];
+        const priceInTitle = numbersInTitle.find((numberInTitle) => this.looksLikePrice(numberInTitle));
+        const fullPrice = priceInTitle && this.getFullPrice(priceInTitle);
+
+        return fullPrice;
+    }
+}
+
+class CryptoTitleDateFinder {
+    private static getMonthNames(month: ForecastMonthModel): string 
+    {
+        const monthNames = `(?:${date.monthNamesInEnglishAndSpanish[month]})`;
+
+        return monthNames;
+    }
+
+    private static isMonthInTitle(normalizedTitle: string, month: ForecastMonthModel): boolean
+    {
+        const monthNames = this.getMonthNames(month);
+        const monthPattern = new RegExp(`${date.wordEdge}${monthNames}${date.wordEdge}`);
+        const isMonthMentioned = monthPattern.test(normalizedTitle);
+
+        return isMonthMentioned;
+    }
+
+    private static findMonthInTitle(normalizedTitle: string): ForecastMonthModel | undefined
+    {
+        const monthInTitle = MONTHS.find((month) => this.isMonthInTitle(normalizedTitle, month));
+
+        return monthInTitle;
+    }
+
+    private static getDayNextToMonthPattern(month: ForecastMonthModel): RegExp
+    {
+        const { wordEdge, dayNumber, optionalSpanishDe } = date;
+        const monthNames = this.getMonthNames(month);
+        const dayAfterMonth = `${wordEdge}${monthNames} ${dayNumber}${wordEdge}`;
+        const dayBeforeMonth = `${wordEdge}${dayNumber} ${optionalSpanishDe}${monthNames}${wordEdge}`;
+        const dayNextToMonthPattern = new RegExp(`${dayAfterMonth}|${dayBeforeMonth}`);
+
+        return dayNextToMonthPattern;
+    }
+
+    private static convertToNumber(numberInTitle?: string): number | undefined
+    {
+        const convertedNumber = numberInTitle ? Number(numberInTitle) : undefined;
+
+        return convertedNumber;
+    }
+
+    private static findDayNextToMonth(normalizedTitle: string, month: ForecastMonthModel): number | undefined
+    {
+        const dayNextToMonthPattern = this.getDayNextToMonthPattern(month);
+        const [, dayAfterMonth, dayBeforeMonth] = normalizedTitle.match(dayNextToMonthPattern) ?? [];
+        const day = this.convertToNumber(dayAfterMonth ?? dayBeforeMonth);
+
+        return day;
+    }
+
+    private static findYearInTitle(normalizedTitle: string): number | undefined
+    {
+        const [yearInTitle] = normalizedTitle.match(date.predictionYear) ?? [];
+        const year = this.convertToNumber(yearInTitle);
+
+        return year;
+    }
+
+    static findDateInTitle(normalizedTitle: string): ForecastDateModel
+    {
+        const month = this.findMonthInTitle(normalizedTitle);
+        const day = month && this.findDayNextToMonth(normalizedTitle, month);
+        const year = this.findYearInTitle(normalizedTitle);
+        const dateInTitle = {
+            day,
+            month,
+            year
+        }
+
+        return dateInTitle;
+    }
+}
+
+class CryptoTitlePredictionFinder {
+    private static readonly pricePredictionStrategies: PredictionStrategy[] = CRYPTOCURRENCIES.map((cryptocurrency) => ({
+        matchesTitle: (normalizedTitle) => this.isPricePredictionOf(cryptocurrency, normalizedTitle),
+        createPrediction: (title) => this.createPricePrediction(title, cryptocurrency),
+    }));
+
+    private static readonly generalCryptoStrategy: PredictionStrategy = {
+        matchesTitle: (normalizedTitle) => this.isCryptoPrediction(normalizedTitle),
+        createPrediction: () => ({ type: predictionTypes.generalCrypto }),
     };
-};
 
-const findPriceForecast = (title: string): Omit<PriceForecastModel, 'cryptocurrency'> => ({
-    type: 'price-forecast',
-    targetPrice: findTargetPrice(title),
-    ...findForecastDate(normalizeText(title)),
-});
+    private static readonly strategiesFromMostSpecific = [...this.pricePredictionStrategies, this.generalCryptoStrategy];
 
-export const matchBitcoinPriceMarket = (title: string): BitcoinPriceModel | undefined => {
-    const normalizedTitle = normalizeText(title);
+    private static isOnlyCryptocurrencyMentioned(cryptocurrency: CryptocurrencyModel, normalizedTitle: string): boolean
+    {
+        const mentionedCryptocurrencies = CRYPTOCURRENCIES.filter((name) => names.inTitle[name].test(normalizedTitle));
+        const [firstCryptocurrency, ...otherCryptocurrencies] = mentionedCryptocurrencies;
+        const isOnlyOneMentioned = firstCryptocurrency === cryptocurrency && !otherCryptocurrencies.length;
 
-    if (!isAboutOnly('bitcoin', normalizedTitle) || !isPriceForecastMarket(normalizedTitle))
-        return undefined;
+        return isOnlyOneMentioned;
+    }
 
-    return { ...findPriceForecast(title), cryptocurrency: 'bitcoin' };
-};
+    private static isOnlyAboutPrice(normalizedTitle: string): boolean
+    {
+        const mentionsPrice = words.price.test(normalizedTitle);
+        const mentionsAnotherTopic = words.topicsOtherThanPrice.test(normalizedTitle);
+        const isOnlyAboutPrice = mentionsPrice && !mentionsAnotherTopic;
 
-export const matchEthereumPriceMarket = (title: string): EthereumPriceModel | undefined => {
-    const normalizedTitle = normalizeText(title);
+        return isOnlyAboutPrice;
+    }
 
-    if (!isAboutOnly('ethereum', normalizedTitle) || !isPriceForecastMarket(normalizedTitle))
-        return undefined;
+    private static isPricePredictionOf(cryptocurrency: CryptocurrencyModel, normalizedTitle: string): boolean
+    {
+        const isOnlyCryptocurrency = this.isOnlyCryptocurrencyMentioned(cryptocurrency, normalizedTitle);
+        const isPricePrediction = isOnlyCryptocurrency && this.isOnlyAboutPrice(normalizedTitle);
 
-    return { ...findPriceForecast(title), cryptocurrency: 'ethereum' };
-};
+        return isPricePrediction;
+    }
 
-export const matchCryptoMarket = (title: string): CryptoMarketModel | undefined => {
-    const normalizedTitle = normalizeText(title);
-    const isPrediction = FORECAST.test(normalizedTitle) || PRICE_MOVEMENT.test(normalizedTitle);
+    private static isCryptoPrediction(normalizedTitle: string): boolean
+    {
+        const mentionsCrypto = words.crypto.test(normalizedTitle);
+        const mentionsPrediction = words.prediction.test(normalizedTitle);
+        const mentionsPrice = words.price.test(normalizedTitle);
+        const isCryptoPrediction = mentionsCrypto && (mentionsPrediction || mentionsPrice);
 
-    if (!CRYPTO_TOPIC.test(normalizedTitle) || !isPrediction)
-        return undefined;
+        return isCryptoPrediction;
+    }
 
-    return { type: 'crypto-market' };
-};
+    private static createPricePrediction(title: string, cryptocurrency: CryptocurrencyModel): CryptoPricePrediction
+    {
+        const targetPrice = CryptoTitlePriceFinder.findPriceInTitle(title);
+        const dateInTitle = CryptoTitleDateFinder.findDateInTitle(normalizeText(title));
+        const pricePrediction: CryptoPricePrediction = { type: predictionTypes.price, cryptocurrency, targetPrice, ...dateInTitle };
 
-export const findCryptoProbability = (title: string): CryptoProbability | undefined =>
-    matchBitcoinPriceMarket(title)
-    ?? matchEthereumPriceMarket(title)
-    ?? matchCryptoMarket(title);
+        return pricePrediction;
+    }
 
-const isUnspecifiedOrEqual = <Value>(expected: Value | undefined, actual: Value | undefined): boolean =>
-    expected === undefined || actual === undefined || expected === actual;
+    static findCryptoPrediction(title: string): CryptoProbability | undefined
+    {
+        const normalizedTitle = normalizeText(title);
+        const matchingStrategy = this.strategiesFromMostSpecific.find((strategy) => strategy.matchesTitle(normalizedTitle));
+        const cryptoPrediction = matchingStrategy?.createPrediction(title);
 
-const isSameForecastDate = (question: ForecastDateModel, market: ForecastDateModel): boolean =>
-    isUnspecifiedOrEqual(question.day, market.day)
-    && isUnspecifiedOrEqual(question.month, market.month)
-    && isUnspecifiedOrEqual(question.year, market.year);
+        return cryptoPrediction;
+    }
+}
 
-export const isPriceForecast = (probability?: CryptoProbability): probability is BitcoinPriceModel | EthereumPriceModel =>
-    probability?.type === 'price-forecast';
+class CryptoMarketMatchChecker {
+    private static readonly comparisonByPredictionType: Record<CryptoProbability['type'], PredictionComparison> = {
+        [predictionTypes.price]: (question, market) => this.isSamePricePrediction(question, market),
+        [predictionTypes.generalCrypto]: (question, market) => question.type === market.type,
+    };
 
-export const isSameCryptoPrediction = (question: CryptoProbability, market: CryptoProbability): boolean => {
-    if (isPriceForecast(question) && isPriceForecast(market))
-        return question.cryptocurrency === market.cryptocurrency && isSameForecastDate(question, market);
+    private static isSameOrNotMentioned<Value>(questionValue?: Value, marketValue?: Value): boolean {
+        const isNotMentioned = questionValue === undefined || marketValue === undefined;
+        const isSameOrNotMentioned = isNotMentioned || questionValue === marketValue;
 
-    return question.type === market.type;
-};
+        return isSameOrNotMentioned;
+    }
 
-export const isTargetPriceOfMarket = (question: PriceForecastModel, marketQuestion: string): boolean =>
-    question.targetPrice !== undefined && findTargetPrice(marketQuestion) === question.targetPrice;
 
-export const getCryptoSearchText = ({ cryptocurrency, day, month, year }: PriceForecastModel): string => {
-    const priceTopic = day ? 'price' : 'price hit';
+    private static isSameDate(question: ForecastDateModel, market: ForecastDateModel): boolean {
+        const isSameDay = this.isSameOrNotMentioned(question.day, market.day);
+        const isSameMonth = this.isSameOrNotMentioned(question.month, market.month);
+        const isSameYear = this.isSameOrNotMentioned(question.year, market.year);
+        const isSameDate = isSameDay && isSameMonth && isSameYear;
 
-    return [CRYPTOCURRENCY_SEARCH_NAMES[cryptocurrency], priceTopic, month, day, year]
-        .filter((searchTerm) => searchTerm !== undefined)
-        .join(' ');
-};
+        return isSameDate;
+    }
+
+    private static isSamePricePrediction(question: CryptoProbability, market: CryptoProbability): boolean
+    {
+        const areBothAboutPrice = isPricePrediction(question) && isPricePrediction(market);
+        const isSameCryptocurrency = areBothAboutPrice && question.cryptocurrency === market.cryptocurrency;
+        const isSamePricePrediction = isSameCryptocurrency && this.isSameDate(question, market);
+
+        return isSamePricePrediction;
+    }
+
+    static isSamePrediction(question: CryptoProbability, market: CryptoProbability): boolean
+    {
+        const comparePredictions = this.comparisonByPredictionType[question.type];
+        const isSamePrediction = comparePredictions(question, market);
+
+        return isSamePrediction;
+    }
+
+    static isSamePrice({ targetPrice }: PriceForecastModel, marketQuestion: string): boolean {
+        const marketPrice = CryptoTitlePriceFinder.findPriceInTitle(marketQuestion);
+        const isSamePrice = targetPrice !== undefined && targetPrice === marketPrice;
+
+        return isSamePrice;
+    }
+}
+
+export const findCryptoProbability = CryptoTitlePredictionFinder.findCryptoPrediction.bind(CryptoTitlePredictionFinder);
+export const isSameCryptoPrediction = CryptoMarketMatchChecker.isSamePrediction.bind(CryptoMarketMatchChecker);
+export const isTargetPriceOfMarket = CryptoMarketMatchChecker.isSamePrice.bind(CryptoMarketMatchChecker);

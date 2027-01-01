@@ -2,7 +2,7 @@ import { PoliticsCompetitorDetector } from '@/features/Prediction/models/politic
 import { PolymarketMapper } from '../polymarket.mapper';
 import type { EventWithMarket, PolymarketEventResponse } from '../polymarket.models';
 import { PolymarketBallonDorMatcher } from './ballon-dor.matcher';
-import { PolymarketCryptoMatcher } from './crypto.matcher';
+import { PolymarketCryptoSearch } from './crypto.search';
 import { PolymarketPlayerStatisticMatcher } from './player-statistic.matcher';
 import { PolymarketPoliticsMatcher } from './politics.matcher';
 import { PolymarketSportsMatcher } from './sports.matcher';
@@ -78,7 +78,7 @@ export class PolymarketMarketSelector
     {
          const searchStrategies = [
             () => PolymarketPoliticsMatcher.findElectionSearchText(question),
-            () => PolymarketCryptoMatcher.findPriceForecastSearchText(question),
+            () => PolymarketCryptoSearch.findPriceForecastSearchText(question),
             () => PolymarketPlayerStatisticMatcher.findStatisticSearchText(question),
             () => PolymarketSportsMatcher.findCompetitionSearch(question)?.searchText,
             () => PolymarketBallonDorMatcher.findAwardSearchText(question),
@@ -124,7 +124,7 @@ export class PolymarketMarketSelector
     {
         const marketSelections = [
             () => PolymarketPoliticsMatcher.selectElectionMarkets(question, openMarkets),
-            () => PolymarketCryptoMatcher.selectPriceForecastMarkets(question, openMarkets),
+            () => PolymarketCryptoSearch.selectPriceForecastMarkets(question, openMarkets),
             () => PolymarketPlayerStatisticMatcher.selectStatisticMarkets(question, openMarkets),
             () => PolymarketSportsMatcher.selectCompetitionMarkets(question, openMarkets),
             () => PolymarketBallonDorMatcher.selectBallonDorMarketsForQuestion(question, openMarkets),
